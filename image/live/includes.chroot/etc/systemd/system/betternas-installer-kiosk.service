@@ -1,7 +1,7 @@
 [Unit]
 Description=BetterNAS-Installer: Vollbild-Browser (cage + cog)
 Documentation=file:///usr/lib/betternas/installer-session.sh
-After=seatd.service systemd-udevd.service
+After=seatd.service systemd-udevd.service live-config.service systemd-user-sessions.service
 Wants=seatd.service
 # Fällt der Kiosk dreimal binnen 30 s aus, bleibt er "failed"; installer-session.sh wechselt dann auf die Textoberfläche.
 StartLimitIntervalSec=30
@@ -11,7 +11,7 @@ StartLimitBurst=3
 Type=simple
 User=bnas-kiosk
 Group=bnas-kiosk
-SupplementaryGroups=video input render seat
+SupplementaryGroups=video input render
 StateDirectory=bnas-kiosk
 RuntimeDirectory=bnas-kiosk
 RuntimeDirectoryMode=0700

@@ -26,6 +26,8 @@ has "Intervall 30 s" '^StartLimitIntervalSec=30$' "$UNIT"
 has "Layout aus /run/betternas/xkb" '^EnvironmentFile=-/run/betternas/xkb$' "$UNIT"
 has "cage startet cog auf den Installer" '^ExecStart=/usr/bin/cage -- /usr/bin/cog http://127\.0\.0\.1:8080/$' "$UNIT"
 has "seatd als Sitzverwaltung" '^LIBSEAT_BACKEND=seatd|^Environment=LIBSEAT_BACKEND=seatd$' "$UNIT"
+has "wartet auf live-config (Benutzerdatenbank)" '^After=.*live-config\.service' "$UNIT"
+hasnt "keine Gruppe seat (gibt es unter Debian nicht, Status 216/GROUP)" '^SupplementaryGroups=.*\bseat\b' "$UNIT"
 has "tty7" '^TTYPath=/dev/tty7$' "$UNIT"
 [ ! -e "$INC/etc/systemd/system/multi-user.target.wants/betternas-installer-kiosk.service" ] && ok "Kiosk startet nicht von selbst (nur über installer-session.sh)" || bad "Kiosk ist beim Boot aktiviert"
 

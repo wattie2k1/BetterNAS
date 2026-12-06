@@ -80,7 +80,7 @@ case "$VAL" in *'"hostname"'*) check "Validierung meldet ungültigen Rechnername
 # Bildschirm: nach einiger Zeit zeigt der Kiosk die Seite (kein schwarzes Bild)
 if command -v python3 >/dev/null 2>&1; then
 	sleep 60
-	echo "screendump $WORK/screen.ppm" | nc -U "$WORK/default.mon" >/dev/null 2>&1 || true
+	echo "screendump $WORK/screen.ppm" | timeout 10 nc -U "$WORK/default.mon" >/dev/null 2>&1 || true
 	sleep 2
 	LIT="$(python3 -I - "$WORK/screen.ppm" <<'PY'
 import sys
@@ -94,6 +94,12 @@ print('lit' if sampled and lit / sampled > 0.5 else 'black')
 PY
 )"
 	check "Kiosk zeigt Bild (nicht schwarz)" lit "$LIT"
+	if grep -aq 'betternas-installer-kiosk.service: Failed' "$LOG"; then
+		check "Kiosk läuft ohne Rückfall auf Text" ok "Rückfall"
+		grep -a 'betternas-installer-kiosk' "$LOG" | tail -15
+	else
+		check "Kiosk läuft ohne Rückfall auf Text" ok ok
+	fi
 fi
 stop
 

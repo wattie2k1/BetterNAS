@@ -4,8 +4,8 @@
 set -eu
 
 adduser --system --group --home /var/lib/bnas-kiosk --no-create-home --shell /usr/sbin/nologin bnas-kiosk
-for g in video input render seat; do
-	if getent group "$g" >/dev/null; then
-		usermod -aG "$g" bnas-kiosk
-	fi
+# seatd legt unter Debian keine eigene Gruppe an; der Zugriff läuft über video.
+for g in video input render; do
+	getent group "$g" >/dev/null || { echo "Gruppe $g fehlt" >&2; exit 1; }
+	usermod -aG "$g" bnas-kiosk
 done

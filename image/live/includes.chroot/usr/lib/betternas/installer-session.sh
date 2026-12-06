@@ -16,6 +16,7 @@ run_gui() {
 	while kill -0 "$web" 2>/dev/null; do
 		if systemctl is-failed --quiet "$KIOSK"; then
 			echo "Die grafische Oberfläche startet nicht, wechsle auf die Textoberfläche."
+			journalctl -u "$KIOSK" -n 25 --no-pager 2>&1 | tee /dev/console
 			kill "$web" 2>/dev/null
 			wait "$web" 2>/dev/null
 			systemctl stop "$KIOSK" 2>/dev/null
