@@ -28,6 +28,7 @@ func main() {
 	logPath := flag.String("log", "/tmp/betternas-install.log", "Protokolldatei")
 	webMode := flag.Bool("web", false, "Weboberfläche statt Textoberfläche bereitstellen")
 	listen := flag.String("listen", ":8080", "Adresse der Weboberfläche (mit --web)")
+	debug := flag.Bool("debug", false, "Zugangsdaten der Weboberfläche zusätzlich auf /dev/console ausgeben (Tests)")
 	noRemote := flag.Bool("no-remote", false, "Weboberfläche nur auf diesem Gerät, nicht aus dem Netz (mit --web)")
 	flag.Parse()
 
@@ -79,7 +80,7 @@ func main() {
 		}
 		os.Exit(runWeb(webConfig{
 			listen: *listen, remote: !*noRemote, targets: targets, install: install,
-			applyKeymap: webKeymap, logPath: *logPath, logf: logf,
+			applyKeymap: webKeymap, logPath: *logPath, logf: logf, debug: *debug,
 		}))
 	}
 

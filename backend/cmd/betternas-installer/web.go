@@ -36,6 +36,7 @@ type webConfig struct {
 	applyKeymap func(string) error
 	logPath     string
 	logf        io.Writer
+	debug       bool
 }
 
 // runWeb stellt die Weboberfläche bereit und zeigt Adresse und Code auf der Konsole an.
@@ -51,7 +52,15 @@ func runWeb(c webConfig) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	printAccess(os.Stdout, ln.Addr().(*net.TCPAddr).Port, acc, c.remote)
+	port := ln.Addr().(*net.TCPAddr).Port
+	out := io.Writer(os.Stdout)
+	if c.debug {
+		if con, err := os.OpenFile("/dev/console", os.O_WRONLY, 0); err == nil {
+			defer con.Close()
+			out = io.MultiWriter(os.Stdout, con)
+		}
+	}
+	printAccess(out, port, acc, c.remote)
 	hs := &http.Server{Handler: srv.Routes(acc), ReadHeaderTimeout: 10 * time.Second}
 	if err := hs.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		fmt.Fprintln(os.Stderr, err)

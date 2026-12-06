@@ -10,7 +10,7 @@ KIOSK=betternas-installer-kiosk.service
 # run_gui kehrt zurück, wenn der Web-Installer endet oder der Kiosk dauerhaft ausfällt (dann gilt: Text).
 run_gui() {
 	# shellcheck disable=SC2046
-	/usr/sbin/betternas-installer --web $(remote_flag) &
+	/usr/sbin/betternas-installer --web $(remote_flag) $(debug_flag) &
 	web=$!
 	systemctl start --no-block "$KIOSK"
 	while kill -0 "$web" 2>/dev/null; do

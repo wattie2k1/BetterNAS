@@ -29,3 +29,11 @@ remote_flag() {
 		echo --no-remote
 	fi
 }
+
+# debug_flag gibt --debug aus, wenn betternas.debug gesetzt ist (Tests: Zugangscode zusätzlich auf /dev/console).
+debug_flag() {
+	cmdline="${CMDLINE_FILE:-/proc/cmdline}"
+	if grep -qw 'betternas.debug' "$cmdline" 2>/dev/null; then
+		echo --debug
+	fi
+}

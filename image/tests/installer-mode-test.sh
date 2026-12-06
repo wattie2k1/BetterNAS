@@ -39,4 +39,13 @@ flag "betternas.remote=0 schaltet das Netz ab" "--no-remote" "boot=live betterna
 flag "ohne Parameter bleibt das Netz an" "" "boot=live"
 flag "betternas.remote=1 ist nicht abgeschaltet" "" "boot=live betternas.remote=1"
 
+# debug_flag <Name> <erwartet> <Kommandozeile>
+dflag() {
+	printf '%s\n' "$3" > "$T/cmdline"
+	got="$(CMDLINE_FILE="$T/cmdline" sh -c ". '$LIB'; debug_flag")"
+	if [ "$got" = "$2" ]; then echo "OK   $1"; else echo "FAIL $1 (erwartet '$2', erhalten '$got')"; fail=1; fi
+}
+dflag "betternas.debug gibt --debug aus" "--debug" "boot=live betternas.debug"
+dflag "ohne betternas.debug kein --debug" "" "boot=live"
+
 exit $fail

@@ -8,7 +8,7 @@ LDFLAGS := -s -w -X github.com/betternas/betternas/internal/version.Version=$(VE
 BUILDER := betternas-builder
 DOCKER_RUN := docker run --rm --privileged --platform linux/$(ARCH) -e APT_URL=$(APT_URL) -e APT_SUITE=$(APT_SUITE) -v $(CURDIR):/src -w /src $(BUILDER)-$(ARCH)
 
-.PHONY: web-installer test test-go test-web test-tools web build build-arm64 builder rootfs iso e2e deb deploy clean apt-key repo dev-repo
+.PHONY: e2e-gui web-installer test test-go test-web test-tools web build build-arm64 builder rootfs iso e2e deb deploy clean apt-key repo dev-repo
 
 test: test-go test-web test-tools
 
@@ -47,6 +47,9 @@ rootfs:
 iso: web-installer
 	cd backend && CGO_ENABLED=0 GOOS=linux GOARCH=$(ARCH) go build -trimpath -ldflags "$(LDFLAGS)" -o ../bin/$(ARCH)/ ./cmd/betternas-installer
 	$(DOCKER_RUN) image/build-iso.sh $(ARCH) $(VERSION)
+
+e2e-gui:
+	test/image/e2e-gui.sh $(ISO)
 
 e2e:
 	test/image/e2e.sh dist/betternas-$(VERSION)-$(ARCH).iso $(MODE)
