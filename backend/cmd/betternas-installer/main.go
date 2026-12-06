@@ -69,7 +69,10 @@ func main() {
 		Reboot:  reboot,
 		LogPath: *logPath,
 	})
-	if _, err := tea.NewProgram(m, tea.WithAltScreen()).Run(); err != nil {
+	tui.ApplyConsolePalette(os.Stdout)
+	_, err = tea.NewProgram(m, tea.WithAltScreen()).Run()
+	tui.ResetConsolePalette(os.Stdout)
+	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

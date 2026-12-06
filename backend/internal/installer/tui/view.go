@@ -4,31 +4,62 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/progress"
 	"github.com/charmbracelet/lipgloss"
 )
 
-var (
-	accent    = lipgloss.Color("#8B5CF6")
-	accentAlt = lipgloss.Color("#6366F1")
-	textCol   = lipgloss.Color("#E6EDF3")
-	mutedCol  = lipgloss.Color("#8B949E")
-	okCol     = lipgloss.Color("#3FB950")
+// col wählt die ANSI-Farbnummer auf der Linux-Konsole (dort per ApplyConsolePalette umbelegt),
+// sonst den Hexwert – so sieht der Installer überall nach BetterNAS aus.
+func col(ansi, hex string) lipgloss.Color {
+	if onLinuxConsole() {
+		return lipgloss.Color(ansi)
+	}
+	return lipgloss.Color(hex)
+}
 
-	logoStyle   = lipgloss.NewStyle().Bold(true).Foreground(accent)
+var (
+	accent    = col("4", "#6366F1")  // Indigo
+	accentAlt = col("12", "#2B3270") // dunkles Indigo für Rahmen und Flächen
+	cyanCol   = col("6", "#22D3EE")
+	pinkCol   = col("5", "#E879F9")
+	textCol   = col("15", "#F1F4FF")
+	mutedCol  = col("8", "#8791BD")
+	okCol     = col("2", "#34D399")
+	errCol    = col("1", "#F87171")
+	warnCol   = col("3", "#FBBF24")
+
+	logoStyle   = lipgloss.NewStyle().Bold(true).Foreground(textCol).Background(pinkCol)
 	titleStyle  = lipgloss.NewStyle().Bold(true).Foreground(textCol)
-	stepStyle   = lipgloss.NewStyle().Bold(true).Foreground(accent)
+	stepStyle   = lipgloss.NewStyle().Bold(true).Foreground(cyanCol)
 	labelStyle  = lipgloss.NewStyle().Width(34).Foreground(mutedCol)
-	focusStyle  = lipgloss.NewStyle().Foreground(accent).Bold(true)
+	focusStyle  = lipgloss.NewStyle().Foreground(cyanCol).Bold(true)
 	dimStyle    = lipgloss.NewStyle().Foreground(mutedCol)
-	errStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("#F85149")).Bold(true)
-	warnStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("#D29922"))
-	selStyle    = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#FFFFFF")).Background(accent)
-	keyStyle    = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#FFFFFF")).Background(lipgloss.Color("#30363D")).Padding(0, 1)
-	cardStyle   = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(accentAlt).Padding(1, 3)
-	buttonStyle = lipgloss.NewStyle().Padding(0, 3).Border(lipgloss.RoundedBorder()).BorderForeground(mutedCol)
-	activeBtn   = lipgloss.NewStyle().Padding(0, 3).Border(lipgloss.RoundedBorder()).BorderForeground(accent).Foreground(accent).Bold(true)
+	errStyle    = lipgloss.NewStyle().Foreground(errCol).Bold(true)
+	warnStyle   = lipgloss.NewStyle().Foreground(warnCol)
+	selStyle    = lipgloss.NewStyle().Bold(true).Foreground(textCol).Background(accent)
+	keyStyle    = lipgloss.NewStyle().Bold(true).Foreground(textCol).Background(accentAlt).Padding(0, 1)
+	cardStyle   = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(accent).Padding(1, 3)
+	buttonStyle = lipgloss.NewStyle().Padding(0, 3).Border(lipgloss.RoundedBorder()).BorderForeground(accentAlt)
+	activeBtn   = lipgloss.NewStyle().Padding(0, 3).Border(lipgloss.RoundedBorder()).BorderForeground(accent).Foreground(textCol).Background(accent).Bold(true)
 )
+
+// progressBar zeichnet den Installationsfortschritt mit dem Farbverlauf des Boot-Menüs
+// (Indigo → Cyan → Magenta); mit 16 Farben ist er in drei Abschnitte gestuft.
+func progressBar(width, percent int) string {
+	if width < 10 {
+		width = 10
+	}
+	filled := width * percent / 100
+	colors := []lipgloss.Color{accent, cyanCol, pinkCol}
+	var b strings.Builder
+	for i := 0; i < width; i++ {
+		if i < filled {
+			b.WriteString(lipgloss.NewStyle().Foreground(colors[i*3/width]).Render("█"))
+		} else {
+			b.WriteString(lipgloss.NewStyle().Foreground(accentAlt).Render("█"))
+		}
+	}
+	return b.String() + " " + titleStyle.Render(fmt.Sprintf("%d %%", percent))
+}
 
 var stepKeys = map[Step]string{
 	StepLanguage: "step.language", StepKeymap: "step.keymap", StepTimezone: "step.timezone",
@@ -56,7 +87,7 @@ func (m Model) stepDots() string {
 	for i := 0; i <= int(StepSummary); i++ {
 		switch {
 		case i < int(m.step):
-			parts = append(parts, lipgloss.NewStyle().Foreground(okCol).Render("●"))
+			parts = append(parts, lipgloss.NewStyle().Foreground(accent).Render("●"))
 		case i == int(m.step):
 			parts = append(parts, focusStyle.Render("◉"))
 		default:
@@ -82,7 +113,7 @@ func (m Model) footer() string {
 func (m Model) View() string {
 	var b strings.Builder
 	head := m.t(stepKeys[m.step])
-	b.WriteString(logoStyle.Render("◆ BetterNAS") + "  " + dimStyle.Render(strings.TrimPrefix(m.t("title"), "BetterNAS ")) + "\n")
+	b.WriteString(logoStyle.Render(" ≡ ") + " " + titleStyle.Render("BetterNAS") + "  " + dimStyle.Render(strings.TrimPrefix(m.t("title"), "BetterNAS ")) + "\n")
 	if m.step <= StepSummary {
 		b.WriteString(m.stepDots() + "  " + dimStyle.Render(fmt.Sprintf("%d/9", int(m.step)+1)) + "\n")
 	} else {
@@ -94,8 +125,7 @@ func (m Model) View() string {
 	case StepSummary:
 		b.WriteString(m.summaryView())
 	case StepInstalling:
-		bar := progress.New(progress.WithGradient("#6366F1", "#A78BFA"), progress.WithWidth(m.innerWidth()-2))
-		b.WriteString(bar.ViewAs(float64(m.progress.percent)/100) + "\n\n" + dimStyle.Render(m.progress.step) + "\n")
+		b.WriteString(progressBar(m.innerWidth()-8, m.progress.percent) + "\n\n" + dimStyle.Render(m.progress.step) + "\n")
 	case StepDone:
 		b.WriteString(lipgloss.NewStyle().Foreground(okCol).Bold(true).Render("✓ ") + fmt.Sprintf(m.t("done.text"), m.answers.Hostname) + "\n")
 	case StepFailed:
