@@ -1,0 +1,11 @@
+#!/bin/sh
+# Unprivilegierter Benutzer für den Kiosk-Browser des grafischen Installers (cage + cog).
+# Er darf Grafik und Eingabegeräte über seatd nutzen, sonst nichts; die Sandbox von cog bleibt aktiv.
+set -eu
+
+adduser --system --group --home /var/lib/bnas-kiosk --no-create-home --shell /usr/sbin/nologin bnas-kiosk
+for g in video input render seat; do
+	if getent group "$g" >/dev/null; then
+		usermod -aG "$g" bnas-kiosk
+	fi
+done

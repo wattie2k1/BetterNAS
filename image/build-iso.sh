@@ -40,11 +40,11 @@ lb config \
 	--image-name "betternas" \
 	--bootappend-live "$APPEND"
 
-sed -e 's/#.*//' -e '/^\s*$/d' "$SRC/image/packages/live.list" > config/package-lists/betternas.list.chroot
+sed -e 's/#.*//' -e '/^\s*$/d' "$SRC/image/packages/live.list" "$SRC/image/packages/live-gui.list" > config/package-lists/betternas.list.chroot
 
 cp -a "$SRC/image/live/includes.chroot/." config/includes.chroot/
 mkdir -p config/hooks/live
-install -m 0755 "$SRC/image/live/hooks/0900-initramfs-gpu.hook.chroot" config/hooks/live/
+install -m 0755 "$SRC/image/live/hooks/0900-initramfs-gpu.hook.chroot" "$SRC/image/live/hooks/0910-kiosk-user.hook.chroot" config/hooks/live/
 install -D -m 0755 "$INSTALLER" config/includes.chroot/usr/sbin/betternas-installer
 mkdir -p config/includes.chroot/etc/systemd/system/multi-user.target.wants
 ln -sf /etc/systemd/system/betternas-installer.service \

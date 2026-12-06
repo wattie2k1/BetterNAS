@@ -1,0 +1,7 @@
+# Grafische Oberfläche des Live-Installers: Wayland-Kiosk mit Browser (Mesa nur Software-Rendering)
+cage
+cog
+seatd
+libgl1-mesa-dri
+xkb-data
+fonts-dejavu-core

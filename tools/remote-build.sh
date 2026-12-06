@@ -18,6 +18,7 @@ REMOTE_DIR=/srv/dockerdata/betternas-build
 
 cd "$SRC"
 echo "[remote] Baue Go-Binaries und Weboberfläche lokal …"
+make web-installer >/dev/null # Seite des Installers muss vor dem Go-Build in dist/ liegen (go:embed)
 make build VERSION="$VERSION" >/dev/null
 [ -f frontend/dist/index.html ] || make web >/dev/null
 
