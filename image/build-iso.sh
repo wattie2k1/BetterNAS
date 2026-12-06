@@ -81,7 +81,9 @@ loadfont unicode
 set theme=/boot/grub/live-theme/theme.txt
 EOF
 sed -i 's/^\( *\)set gfxmode=800x600/\1set gfxmode=1280x800,1280x720,1024x768,auto/' config/bootloaders/grub-pc/config.cfg
-cp "$SRC/image/live/bootloaders/live.cfg.in" "$SRC/image/live/bootloaders/menu.cfg" config/bootloaders/syslinux_common/
+cp "$SRC/image/live/bootloaders/live.cfg.in" "$SRC/image/live/bootloaders/menu.cfg" "$SRC/image/live/bootloaders/stdmenu.cfg" \
+	config/bootloaders/syslinux_common/
+cp "$SRC/image/live/bootloaders/theme/splash.png" config/bootloaders/isolinux/splash.png
 cp "$SRC/image/live/bootloaders/isolinux.cfg" config/bootloaders/isolinux/isolinux.cfg
 # Serielle Konsole in GRUB (Headless-Geräte, automatisierte Tests)
 cat >> config/bootloaders/grub-pc/config.cfg <<'EOF'
