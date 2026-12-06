@@ -70,6 +70,17 @@ describe('NetTile: Datenmengen', () => {
     await w.find('[data-test="net-period-years"]').trigger('click')
     expect(w.find('[data-test="net-traffic-rows"]').text()).toContain('2026')
   })
+  it('zeigt höchstens die drei neuesten Einträge und summiert nur diese', async () => {
+    const days = Array.from({ length: 8 }, (_, i) => ({ key: `2026-11-0${i + 1}`, rx: 1e9, tx: 2e6 }))
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => new Response(JSON.stringify({ days, months: [], years: [] }), { status: 200 })))
+    const w = mount(NetTile, { props: { current: null, rx: [], tx: [] } })
+    await flushPromises()
+    const rows = w.findAll('[data-test="net-traffic-rows"] li')
+    expect(rows).toHaveLength(3)
+    expect(rows[0].text()).toContain('08.11.2026')
+    expect(rows[2].text()).toContain('06.11.2026')
+    expect(w.find('[data-test="net-traffic-total"]').text()).toContain('3,0 GB')
+  })
   it('meldet eine leere Statistik', async () => {
     vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => new Response('[]', { status: 200 })))
     const w = mount(NetTile, { props: { current: null, rx: [], tx: [] } })

@@ -1,6 +1,11 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, type Component } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, type Component } from 'vue'
 import Button from 'primevue/button'
+import * as api from './api'
+import { connectProgress } from './progress'
+import type { ProgressMsg } from './types'
+import CodeGate from './CodeGate.vue'
+import ProgressView from './ProgressView.vue'
 import { STEPS, useInstaller } from './store'
 import Welcome from './steps/Welcome.vue'
 import Keymap from './steps/Keymap.vue'
@@ -32,16 +37,45 @@ function onKey(e: KeyboardEvent) {
   if (e.key === 'Escape' && s.step > 0) s.back()
 }
 
+/** checking → code | disabled | open; erst „open“ lädt den Zustand und verbindet den Fortschritt. */
+const gate = ref<'checking' | 'code' | 'disabled' | 'open'>('checking')
+const msg = ref<ProgressMsg | null>(null)
+const dismissed = ref(false) // Fehlerseite weggeklickt: wieder den Assistenten zeigen
+let stopProgress: (() => void) | undefined
+
+const showProgress = computed(() => gate.value === 'open' && msg.value !== null && msg.value.state !== 'idle' && !dismissed.value)
+
+async function open() {
+  gate.value = 'open'
+  if (!s.state) await s.load()
+  stopProgress = connectProgress((m) => {
+    msg.value = m
+    if (m.state === 'running') dismissed.value = false
+  })
+}
+
+async function init() {
+  const a = await api.access()
+  if (a.disabled) gate.value = 'disabled'
+  else if (a.required && !a.unlocked) gate.value = 'code'
+  else await open()
+}
+
 onMounted(() => {
-  if (!s.state) void s.load()
+  void init()
   window.addEventListener('keydown', onKey)
 })
-onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKey)
+  stopProgress?.()
+})
 </script>
 
 <template>
   <main class="installer">
-    <form v-if="s.state" class="installer-card" @submit.prevent="submit">
+    <CodeGate v-if="gate === 'code' || gate === 'disabled'" :disabled="gate === 'disabled'" :lang="s.answers.language" @unlocked="open" />
+    <ProgressView v-else-if="showProgress && msg" :msg="msg" @back="dismissed = true" />
+    <form v-else-if="gate === 'open' && s.state" class="installer-card" @submit.prevent="submit">
       <div class="installer-head">
         <div class="installer-logo"><i class="pi pi-server" /></div>
         <div>

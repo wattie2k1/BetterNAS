@@ -28,3 +28,27 @@ export const validate = async (step: string, answers: Answers): Promise<FieldErr
 export const setKeymap = (keymap: string) => call<void>('POST', '/api/keymap', { keymap })
 export const install = (answers: Answers) => call<void>('POST', '/api/install', { answers })
 export const reboot = () => call<void>('POST', '/api/reboot')
+
+export interface AccessInfo {
+  required: boolean
+  unlocked: boolean
+  disabled?: boolean
+}
+
+/** Zugriffsstatus: lokal frei, aus dem Netz mit Code, oder (403) abgeschaltet. */
+export async function access(): Promise<AccessInfo> {
+  const res = await fetch('/api/access')
+  if (res.status === 403) return { required: true, unlocked: false, disabled: true }
+  if (!res.ok) throw new ApiError(`Fehler ${res.status}`, res.status)
+  return (await res.json()) as AccessInfo
+}
+
+export async function unlock(code: string): Promise<'ok' | 'wrong' | 'locked'> {
+  const res = await fetch('/api/unlock', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code }),
+  })
+  if (res.status === 204) return 'ok'
+  return res.status === 429 ? 'locked' : 'wrong'
+}

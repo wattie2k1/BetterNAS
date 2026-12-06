@@ -270,3 +270,10 @@ func TestKeymapCallsApply(t *testing.T) {
 		t.Errorf("unbekanntes Layout: %d", rec.Code)
 	}
 }
+
+func TestAccessIsOpenLocally(t *testing.T) {
+	rec := do(t, newFixture().s.Handler(), "GET", "/api/access", nil)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"required":false`) {
+		t.Errorf("%d %s", rec.Code, rec.Body)
+	}
+}

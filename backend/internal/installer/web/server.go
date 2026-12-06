@@ -73,6 +73,9 @@ var stepFields = map[string][]string{
 // Handler liefert die Routen unter /api/ (ohne Zugriffsfilter und ohne Seite).
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/access", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]bool{"required": false, "unlocked": true}) // lokal: kein Code nötig
+	})
 	mux.HandleFunc("GET /api/state", s.handleState)
 	mux.HandleFunc("POST /api/validate", s.handleValidate)
 	mux.HandleFunc("POST /api/keymap", s.handleKeymap)

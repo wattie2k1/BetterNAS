@@ -22,6 +22,8 @@ async function setup(targets = [disk]) {
   vi.clearAllMocks()
   vi.mocked(api.getState).mockResolvedValue({ ...base, targets } as never)
   vi.mocked(api.validate).mockResolvedValue([])
+  vi.mocked(api.access).mockResolvedValue({ required: false, unlocked: true })
+  vi.stubGlobal('WebSocket', class { onmessage = null; onclose = null; close() {} })
   vi.mocked(api.setKeymap).mockResolvedValue(undefined)
   setActivePinia(createPinia())
   const store = useInstaller()

@@ -41,9 +41,10 @@ const PERIODS = [
 ] as const
 const period = ref<(typeof PERIODS)[number]['id']>('days')
 const traffic = ref<Traffic>({ days: [], months: [], years: [] })
-/** Neueste zuerst, Balken relativ zum größten Wert des Zeitraums. */
+const MAX_ROWS = 3
+/** Die neuesten Einträge zuerst, Balken relativ zum größten angezeigten Wert. */
 const rows = computed(() => {
-  const list = [...(traffic.value[period.value] ?? [])].reverse()
+  const list = [...(traffic.value[period.value] ?? [])].reverse().slice(0, MAX_ROWS)
   const max = Math.max(1, ...list.map((e) => e.rx + e.tx))
   return list.map((e) => ({ ...e, label: periodLabel(e.key), rxPct: (e.rx / max) * 100, txPct: (e.tx / max) * 100 }))
 })

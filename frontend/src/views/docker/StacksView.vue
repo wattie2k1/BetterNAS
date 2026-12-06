@@ -13,6 +13,7 @@ import UpdateDialog from '@/components/docker/UpdateDialog.vue'
 import RollbackDialog from '@/components/docker/RollbackDialog.vue'
 import DockerNotConfigured from '@/components/docker/DockerNotConfigured.vue'
 import { useDockerStore } from '@/stores/docker'
+import { useJobsStore } from '@/stores/jobs'
 import { dockerApi, type AutoUpdateConfig, type BackupPlan, type RunOptions, type StackAction, type StackCheck, type StackFiles, type StackInfo } from '@/api/docker'
 
 const store = useDockerStore()
@@ -94,13 +95,16 @@ const labels: Record<StackAction, string> = {
   rollback: 'Stack zurückgerollt',
 }
 
-async function run(name: string, action: StackAction, opts?: RunOptions) {
+/** Führt eine Stack-Aktion aus und meldet das Ergebnis; liefert die Fehlermeldung (leer = erfolgreich). */
+async function run(name: string, action: StackAction, opts?: RunOptions, onStart?: (jobId: string) => void): Promise<string> {
   busy.value = true
   try {
-    await store.run(name, action, opts)
+    await store.run(name, action, opts, onStart)
     toast.add({ severity: 'success', summary: labels[action], detail: name, life: 4000 })
+    return ''
   } catch (e) {
     fail(e)
+    return e instanceof Error ? e.message : String(e)
   } finally {
     busy.value = false
   }
@@ -115,32 +119,39 @@ async function rollback(restoreData: boolean) {
   rollingBack.value = null
 }
 
-// Update: Hat der Stack sicherbare Daten, fragt ein Dialog nach der Sicherung; sonst geht es direkt los.
-const updating = ref<StackInfo | null>(null)
-const updatePlan = ref<BackupPlan | null>(null)
+// Update: Hat der Stack sicherbare Daten, fragt der Dialog erst nach der Sicherung; sonst geht es direkt los.
+// Während des Laufs zeigt derselbe Dialog das Protokoll des Auftrags.
+interface UpdateSession {
+  stack: string
+  plan: BackupPlan
+  started: boolean
+  jobId: string
+  error: string
+}
+const jobs = useJobsStore()
+const updating = ref<UpdateSession | null>(null)
+const updateJob = computed(() => jobs.jobs.find((j) => j.id === updating.value?.jobId) ?? null)
+
 async function startUpdate(s: StackInfo) {
   busy.value = true
   try {
     const plan = await dockerApi.backupPlan(s.name)
-    if (!plan.sources.length) {
-      busy.value = false
-      await run(s.name, 'update')
-      return
-    }
-    updatePlan.value = plan
-    updating.value = s
+    updating.value = { stack: s.name, plan, started: false, jobId: '', error: '' }
+    if (!plan.sources.length) await runUpdate()
   } catch (e) {
     fail(e)
   } finally {
     busy.value = false
   }
 }
-async function confirmUpdate(backup: boolean) {
-  const s = updating.value
-  if (!s) return
-  await run(s.name, 'update', backup ? { backup: true } : undefined)
-  updating.value = null
+async function runUpdate(opts?: RunOptions) {
+  // Die Sitzung festhalten: Wird der Dialog geschlossen, schreibt dieser Lauf in keinen neueren Dialog.
+  const u = updating.value
+  if (!u || u.started) return
+  u.started = true
+  u.error = await run(u.stack, 'update', opts, (id) => (u.jobId = id))
 }
+const confirmUpdate = (backup: boolean) => runUpdate(backup ? { backup: true } : undefined)
 
 function openNew() {
   editing.value = null
@@ -273,7 +284,17 @@ async function remove() {
   <TemplateDialog v-model:visible="showTemplates" :existing="names" :containers="store.containers.map((c) => c.name)" @create="fromTemplate" />
   <StackDialog v-model:visible="showDialog" :stack="editing" :draft="draft" :existing="names" :busy="busy" :check="check" @submit="submit" />
   <AutoUpdateDialog v-model:visible="showAuto" :config="store.autoUpdate" :stacks="names" :busy="autoBusy" @save="saveAuto" @run="runAuto" />
-  <UpdateDialog :visible="!!updating" :stack="updating?.name ?? ''" :plan="updatePlan" :busy="busy" @update:visible="(v) => !v && (updating = null)" @confirm="confirmUpdate" />
+  <UpdateDialog
+    :visible="!!updating"
+    :stack="updating?.stack ?? ''"
+    :plan="updating?.plan ?? null"
+    :busy="busy"
+    :started="!!updating?.started"
+    :job="updateJob"
+    :error="updating?.error"
+    @update:visible="(v) => !v && (updating = null)"
+    @confirm="confirmUpdate"
+  />
   <RollbackDialog :visible="!!rollingBack" :stack="rollingBack" :busy="busy" @update:visible="(v) => !v && (rollingBack = null)" @confirm="rollback" />
   <ConfirmDialog
     :visible="!!deleting"

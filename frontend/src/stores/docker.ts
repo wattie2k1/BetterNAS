@@ -167,9 +167,10 @@ export const useDockerStore = defineStore('docker', () => {
     }
   }
 
-  /** Startet eine Stack-Aktion und wartet auf den zugehörigen Auftrag. */
-  async function run(name: string, action: StackAction, opts?: RunOptions) {
+  /** Startet eine Stack-Aktion und wartet auf den zugehörigen Auftrag; onStart erhält dessen Kennung. */
+  async function run(name: string, action: StackAction, opts?: RunOptions, onStart?: (jobId: string) => void) {
     const { jobId } = await dockerApi.run(name, action, opts)
+    onStart?.(jobId)
     try {
       await useJobsStore().track(jobId)
     } finally {

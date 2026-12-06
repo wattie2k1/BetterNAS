@@ -6,6 +6,7 @@ import ToastService from 'primevue/toastservice'
 import StacksView from '@/views/docker/StacksView.vue'
 import UpdateDialog from '@/components/docker/UpdateDialog.vue'
 import RollbackDialog from '@/components/docker/RollbackDialog.vue'
+import { useJobsStore, type Job } from '@/stores/jobs'
 import type { BackupPlan } from '@/api/docker'
 
 vi.mock('@/components/docker/YamlEditor.vue', async () => {
@@ -52,6 +53,56 @@ describe('UpdateDialog', () => {
     expect(w.find('[data-test="update-reason"]').text()).toContain('Zu wenig Platz')
     await w.find('button[data-test="update-submit"]').trigger('click')
     expect(w.emitted('confirm')).toEqual([[false]])
+  })
+})
+
+const job = (patch: Partial<Job> = {}): Job => ({
+  id: 'j1',
+  kind: 'stack.update',
+  target: 'media',
+  status: 'running',
+  progress: 0,
+  log: 'Stack media: update …\nPulling jellyfin\n',
+  startedBy: 'admin',
+  startedAt: '2026-11-27T10:00:00Z',
+  ...patch,
+})
+
+describe('UpdateDialog während des Updates', () => {
+  const mountIt = (props: { job?: Job | null; error?: string }) =>
+    mount(UpdateDialog, { props: { visible: true, stack: 'media', plan, started: true, ...props }, global: { plugins: plugins() } })
+
+  it('zeigt Status und Protokoll statt der Rückfrage', async () => {
+    const w = mountIt({ job: job() })
+    await flushPromises()
+    expect(w.find('[data-test="update-log"]').text()).toContain('Pulling jellyfin')
+    expect(w.find('[data-test="update-state"]').text()).toContain('Läuft')
+    expect(w.find('button[data-test="update-submit"]').exists()).toBe(false)
+    expect(w.find('input[data-test="update-backup"]').exists()).toBe(false)
+    await w.find('button[data-test="update-close"]').trigger('click')
+    expect(w.emitted('update:visible')).toEqual([[false]])
+  })
+
+  it('wartet ohne Auftrag auf die erste Ausgabe', async () => {
+    const w = mountIt({ job: null })
+    await flushPromises()
+    expect(w.find('[data-test="update-state"]').text()).toContain('Läuft')
+    expect(w.find('[data-test="update-log"]').text()).toContain('Warte auf Ausgabe')
+  })
+
+  it('führt neue Zeilen nach und zeigt das Ende an', async () => {
+    const w = mountIt({ job: job() })
+    await w.setProps({ job: job({ status: 'succeeded', log: 'Pulling jellyfin\nContainer jellyfin Started\n' }) })
+    expect(w.find('[data-test="update-log"]').text()).toContain('Container jellyfin Started')
+    expect(w.find('[data-test="update-state"]').text()).toContain('Erledigt')
+  })
+
+  it('zeigt einen Fehler an, auch wenn der Auftrag gar nicht erst startete', async () => {
+    const w = mountIt({ job: null, error: 'Für den Stack läuft bereits ein Vorgang' })
+    await flushPromises()
+    expect(w.find('[data-test="update-state"]').text()).toContain('Fehlgeschlagen')
+    expect(w.find('[data-test="update-error"]').text()).toContain('läuft bereits ein Vorgang')
+    expect(w.find('[data-test="update-log"]').exists()).toBe(false)
   })
 })
 
@@ -124,6 +175,73 @@ describe('Update und Rollback in der Stack-Ansicht', () => {
     await w.find('[data-test="stack-media"] button[aria-label="Aktualisieren"]').trigger('click')
     await vi.waitFor(() => expect(fn).toHaveBeenCalledWith('/api/v1/stacks/media/update', expect.objectContaining({ method: 'POST', body: undefined })))
     expect(document.querySelector('[data-test="update-submit"]')).toBeNull()
+    w.unmount()
+  })
+
+  const inBody = (name: string) => document.querySelector(`[data-test="${name}"]`)
+
+  async function startWithoutData(routes: Record<string, unknown> = {}) {
+    stubApi({
+      ...base,
+      'GET /api/v1/stacks': [{ name: 'media', running: 1, total: 1 }],
+      'GET /api/v1/stacks/media/backup-plan': { sources: [], totalBytes: 0, freeBytes: 1, possible: false, reason: 'keine Daten' },
+      'POST /api/v1/stacks/media/update': { jobId: 'j1' },
+      ...routes,
+    })
+    const pinia = createPinia()
+    const w = mount(StacksView, { global: { plugins: [pinia, PrimeVue, ToastService] }, attachTo: document.body })
+    await flushPromises()
+    await w.find('[data-test="stack-media"] button[aria-label="Aktualisieren"]').trigger('click')
+    await flushPromises()
+    return { w, jobs: useJobsStore(pinia) }
+  }
+
+  it('zeigt das Protokoll während des Updates und lässt es danach stehen', async () => {
+    const { w, jobs } = await startWithoutData()
+    jobs.update(job())
+    await flushPromises()
+    expect(inBody('update-log')?.textContent).toContain('Pulling jellyfin')
+    jobs.update(job({ log: 'Pulling jellyfin\nContainer jellyfin Started\n' }))
+    await flushPromises()
+    expect(inBody('update-log')?.textContent).toContain('Container jellyfin Started')
+    jobs.update(job({ status: 'succeeded', log: 'Container jellyfin Started\n' }))
+    await flushPromises()
+    expect(inBody('update-state')?.textContent).toContain('Erledigt')
+    expect(inBody('update-log')?.textContent).toContain('Container jellyfin Started')
+    ;(inBody('update-close') as HTMLElement).click()
+    await flushPromises()
+    expect(inBody('update-log')).toBeNull()
+    w.unmount()
+  })
+
+  it('zeigt das Protokoll auch nach der Rückfrage zur Sicherung', async () => {
+    stubApi({
+      ...base,
+      'GET /api/v1/stacks': [{ name: 'media', running: 1, total: 1 }],
+      'GET /api/v1/stacks/media/backup-plan': plan,
+      'POST /api/v1/stacks/media/update': { jobId: 'j1' },
+    })
+    const pinia = createPinia()
+    const w = mount(StacksView, { global: { plugins: [pinia, PrimeVue, ToastService] }, attachTo: document.body })
+    await flushPromises()
+    await w.find('[data-test="stack-media"] button[aria-label="Aktualisieren"]').trigger('click')
+    await flushPromises()
+    ;(inBody('update-submit') as HTMLElement).click()
+    await flushPromises()
+    useJobsStore(pinia).update(job())
+    await flushPromises()
+    expect(inBody('update-log')?.textContent).toContain('Pulling jellyfin')
+    useJobsStore(pinia).update(job({ status: 'failed', log: 'Fehler: Der Vorgang ist fehlgeschlagen\n' }))
+    await flushPromises()
+    expect(inBody('update-state')?.textContent).toContain('Fehlgeschlagen')
+    expect(inBody('update-log')?.textContent).toContain('Der Vorgang ist fehlgeschlagen')
+    w.unmount()
+  })
+
+  it('zeigt im Dialog, wenn das Update nicht starten kann', async () => {
+    const { w } = await startWithoutData({ 'POST /api/v1/stacks/media/update': undefined }) // Route fehlt → 404
+    expect(inBody('update-state')?.textContent).toContain('Fehlgeschlagen')
+    expect(inBody('update-error')?.textContent).toContain('POST /api/v1/stacks/media/update')
     w.unmount()
   })
 
