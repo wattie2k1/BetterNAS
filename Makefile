@@ -8,7 +8,7 @@ LDFLAGS := -s -w -X github.com/betternas/betternas/internal/version.Version=$(VE
 BUILDER := betternas-builder
 DOCKER_RUN := docker run --rm --privileged --platform linux/$(ARCH) -e APT_URL=$(APT_URL) -e APT_SUITE=$(APT_SUITE) -v $(CURDIR):/src -w /src $(BUILDER)-$(ARCH)
 
-.PHONY: test test-go test-web test-tools web build build-arm64 builder rootfs iso e2e deb deploy clean apt-key repo dev-repo
+.PHONY: web-installer test test-go test-web test-tools web build build-arm64 builder rootfs iso e2e deb deploy clean apt-key repo dev-repo
 
 test: test-go test-web test-tools
 
@@ -25,6 +25,12 @@ test-tools:
 web:
 	cd frontend && npm ci --no-audit --no-fund && npm run build
 
+# Seite des Installers: wird in backend/internal/installer/web/dist gebaut und ins Installer-Binary eingebettet
+web-installer:
+	cd frontend && npm ci --no-audit --no-fund && npx vite build -c vite.installer.config.ts
+	mv backend/internal/installer/web/dist/installer.html backend/internal/installer/web/dist/index.html
+	touch backend/internal/installer/web/dist/.gitkeep
+
 build:
 	cd backend && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "$(LDFLAGS)" -o ../bin/amd64/ ./cmd/...
 
@@ -38,7 +44,7 @@ rootfs:
 	$(DOCKER_RUN) image/build-rootfs.sh $(ARCH)
 	$(DOCKER_RUN) image/tests/check-rootfs.sh dist/rootfs-$(ARCH).tar
 
-iso:
+iso: web-installer
 	cd backend && CGO_ENABLED=0 GOOS=linux GOARCH=$(ARCH) go build -trimpath -ldflags "$(LDFLAGS)" -o ../bin/$(ARCH)/ ./cmd/betternas-installer
 	$(DOCKER_RUN) image/build-iso.sh $(ARCH) $(VERSION)
 

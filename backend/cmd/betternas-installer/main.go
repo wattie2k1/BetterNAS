@@ -26,6 +26,9 @@ func main() {
 	squashfs := flag.String("squashfs", "/run/live/medium/betternas/rootfs.squashfs", "Root-Dateisystem-Image")
 	target := flag.String("target", "/target", "Mountpoint für das Zielsystem")
 	logPath := flag.String("log", "/tmp/betternas-install.log", "Protokolldatei")
+	webMode := flag.Bool("web", false, "Weboberfläche statt Textoberfläche bereitstellen")
+	listen := flag.String("listen", ":8080", "Adresse der Weboberfläche (mit --web)")
+	noRemote := flag.Bool("no-remote", false, "Weboberfläche nur auf diesem Gerät, nicht aus dem Netz (mit --web)")
 	flag.Parse()
 
 	logf, err := os.OpenFile(*logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
@@ -54,20 +57,30 @@ func main() {
 		os.Exit(unattended(ctx, env, targets, data, err, logf))
 	}
 
+	install := func(ctx context.Context, l installer.Layout, a installer.Answers, p installer.Progress) error {
+		err := installer.Execute(ctx, env, l, a, p)
+		if err != nil {
+			fmt.Fprintf(logf, "FEHLER: %v\n", err)
+		}
+		return err
+	}
+	applyKeymap := func(k string) error { return runQuiet(ctx, runner, "loadkeys", k) }
+
+	if *webMode {
+		os.Exit(runWeb(webConfig{
+			listen: *listen, remote: !*noRemote, targets: targets, install: install,
+			applyKeymap: applyKeymap, logPath: *logPath, logf: logf,
+		}))
+	}
+
 	m := tui.New(tui.Deps{
 		Targets:     targets,
 		Interfaces:  interfaces(),
-		ApplyKeymap: func(k string) error { return runQuiet(ctx, runner, "loadkeys", k) },
+		ApplyKeymap: applyKeymap,
 		Timezones:   timezoneExists,
-		Install: func(ctx context.Context, l installer.Layout, a installer.Answers, p installer.Progress) error {
-			err := installer.Execute(ctx, env, l, a, p)
-			if err != nil {
-				fmt.Fprintf(logf, "FEHLER: %v\n", err)
-			}
-			return err
-		},
-		Reboot:  reboot,
-		LogPath: *logPath,
+		Install:     install,
+		Reboot:      reboot,
+		LogPath:     *logPath,
 	})
 	tui.ApplyConsolePalette(os.Stdout)
 	_, err = tea.NewProgram(m, tea.WithAltScreen()).Run()
