@@ -1,0 +1,19 @@
+#!/bin/sh
+# Grafiktreiber virtueller Maschinen ins initramfs aufnehmen.
+#
+# Mit einer reinen virtio-gpu-Karte (z. B. UTM) liefert die UEFI-Firmware kein
+# Framebuffer-Gerät, das der Kernel früh nutzen kann. Ohne den Treiber im
+# initramfs bleibt der Bildschirm dann schwarz („Display output not active“),
+# bis udev das Modul nach dem Wechsel auf das Live-Root-Dateisystem nachlädt.
+set -eu
+
+cat >> /etc/initramfs-tools/modules <<'EOF'
+virtio_gpu
+bochs
+qxl
+vmwgfx
+hyperv_drm
+cirrus
+EOF
+
+update-initramfs -u -k all

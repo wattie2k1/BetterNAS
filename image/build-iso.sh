@@ -19,7 +19,7 @@ rm -rf "$BUILD"
 mkdir -p "$BUILD"
 cd "$BUILD"
 
-APPEND="boot=live components quiet locales=de_DE.UTF-8 keyboard-layouts=de console=tty0 console=ttyS0,115200"
+APPEND="boot=live components locales=de_DE.UTF-8 keyboard-layouts=de console=tty0 console=ttyS0,115200"
 lb config \
 	--mode debian \
 	--distribution trixie \
@@ -43,6 +43,8 @@ lb config \
 sed -e 's/#.*//' -e '/^\s*$/d' "$SRC/image/packages/live.list" > config/package-lists/betternas.list.chroot
 
 cp -a "$SRC/image/live/includes.chroot/." config/includes.chroot/
+mkdir -p config/hooks/live
+install -m 0755 "$SRC/image/live/hooks/0900-initramfs-gpu.hook.chroot" config/hooks/live/
 install -D -m 0755 "$INSTALLER" config/includes.chroot/usr/sbin/betternas-installer
 mkdir -p config/includes.chroot/etc/systemd/system/multi-user.target.wants
 ln -sf /etc/systemd/system/betternas-installer.service \
