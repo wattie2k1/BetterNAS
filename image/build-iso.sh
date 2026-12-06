@@ -58,6 +58,29 @@ mkdir -p config/bootloaders
 cp -a /usr/share/live/build/bootloaders/grub-pc /usr/share/live/build/bootloaders/isolinux \
 	/usr/share/live/build/bootloaders/syslinux_common config/bootloaders/
 cp "$SRC/image/live/bootloaders/grub.cfg" config/bootloaders/grub-pc/grub.cfg
+# BetterNAS-Theme statt des Debian-Standards; die Schriften entstehen aus DejaVu Sans
+THEME=config/bootloaders/grub-pc/live-theme
+FONTS=/usr/share/fonts/truetype/dejavu
+rm -rf "$THEME"
+mkdir -p "$THEME"
+cp "$SRC"/image/live/bootloaders/theme/*.png "$THEME"/
+sed "s|@VERSION@|$VERSION|" "$SRC/image/live/bootloaders/theme/theme.txt" > "$THEME/theme.txt"
+grub-mkfont -s 16 -o "$THEME/DejaVuSans-16.pf2" "$FONTS/DejaVuSans.ttf"
+grub-mkfont -s 20 -o "$THEME/DejaVuSans-20.pf2" "$FONTS/DejaVuSans.ttf"
+grub-mkfont -s 40 -o "$THEME/DejaVuSans-Bold-40.pf2" "$FONTS/DejaVuSans-Bold.ttf"
+# Das Theme immer verwenden (live-build prüft sonst auf sein eigenes splash.png) und höhere Auflösung zulassen
+cat > config/bootloaders/grub-pc/theme.cfg <<'EOF'
+set color_normal=light-gray/black
+set color_highlight=white/dark-gray
+# Theme-Schriften laden; danach Unifont erneut laden, denn gfxterm nimmt die zuletzt geladene Schrift
+# (sonst „glyphs too large to fit on screen“ mit der großen Titelschrift).
+loadfont /boot/grub/live-theme/DejaVuSans-16.pf2
+loadfont /boot/grub/live-theme/DejaVuSans-20.pf2
+loadfont /boot/grub/live-theme/DejaVuSans-Bold-40.pf2
+loadfont unicode
+set theme=/boot/grub/live-theme/theme.txt
+EOF
+sed -i 's/^\( *\)set gfxmode=800x600/\1set gfxmode=1280x800,1280x720,1024x768,auto/' config/bootloaders/grub-pc/config.cfg
 cp "$SRC/image/live/bootloaders/live.cfg.in" "$SRC/image/live/bootloaders/menu.cfg" config/bootloaders/syslinux_common/
 cp "$SRC/image/live/bootloaders/isolinux.cfg" config/bootloaders/isolinux/isolinux.cfg
 # Serielle Konsole in GRUB (Headless-Geräte, automatisierte Tests)

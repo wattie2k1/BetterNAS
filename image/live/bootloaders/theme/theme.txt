@@ -1,0 +1,97 @@
+# BetterNAS-Boot-Theme (dunkel, Farben wie die Weboberfläche).
+# @VERSION@ ersetzt build-iso.sh; die Schriften erzeugt build-iso.sh aus DejaVu Sans.
+desktop-image: "background.png"
+desktop-image-scale-method: "crop"
+desktop-color: "#080b18"
+title-text: ""
+message-font: "DejaVu Sans Regular 16"
+message-color: "#d6deeb"
+message-bg-color: "#0b1020"
+terminal-font: "Unifont Regular 16"
+terminal-left: "8%"
+terminal-top: "10%"
+terminal-width: "84%"
+terminal-height: "80%"
+terminal-border: "0"
+
+# Logo, Name und Untertitel
++ image {
+        file = "logo.png"
+        left = 50%-64
+        top = 9%
+        width = 128
+        height = 128
+}
++ label {
+        top = 9%+148
+        left = 0
+        width = 100%
+        height = 52
+        text = "BetterNAS"
+        align = "center"
+        color = "#f1f4ff"
+        font = "DejaVu Sans Bold 40"
+}
++ label {
+        top = 9%+206
+        left = 0
+        width = 100%
+        height = 30
+        text = "Installation"
+        align = "center"
+        color = "#9aa6d4"
+        font = "DejaVu Sans Regular 20"
+}
+
+# Menü
++ boot_menu {
+        left = 50%-320
+        width = 640
+        top = 9%+290
+        height = 200
+        item_font = "DejaVu Sans Regular 20"
+        item_color = "#b4bddb"
+        selected_item_font = "DejaVu Sans Regular 20"
+        selected_item_color = "#ffffff"
+        item_height = 48
+        item_padding = 28
+        item_spacing = 12
+        icon_width = 0
+        icon_height = 0
+        item_icon_space = 0
+        selected_item_pixmap_style = "select_*.png"
+}
+
+# Countdown bis zum automatischen Start
++ progress_bar {
+        id = "__timeout__"
+        left = 50%-292
+        top = 9%+510
+        width = 584
+        height = 8
+        text = ""
+        bar_style = "progress_bg_*.png"
+        highlight_style = "progress_hl_*.png"
+}
+
+# Hinweise unten
++ label {
+        top = 100%-64
+        left = 0
+        width = 100%
+        height = 24
+        text = "↑ ↓  Auswahl      Enter  Starten      e  Bearbeiten      c  Befehlszeile"
+        align = "center"
+        color = "#8791bd"
+        font = "DejaVu Sans Regular 16"
+}
++ label {
+        top = 100%-36
+        left = 0
+        width = 100%
+        height = 24
+        text = "BetterNAS @VERSION@"
+        align = "center"
+        color = "#5d6794"
+        font = "DejaVu Sans Regular 16"
+}
