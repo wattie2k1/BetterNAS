@@ -16,7 +16,9 @@ const BetterNAS = definePreset(Aura, {
   },
 })
 
+document.documentElement.classList.add('bn-dark')
+
 createApp(InstallerApp)
   .use(createPinia())
-  .use(PrimeVue, { theme: { preset: BetterNAS, options: { darkModeSelector: false } } })
+  .use(PrimeVue, { theme: { preset: BetterNAS, options: { darkModeSelector: '.bn-dark' } } })
   .mount('#app')
