@@ -67,9 +67,19 @@ func main() {
 	applyKeymap := func(k string) error { return runQuiet(ctx, runner, "loadkeys", k) }
 
 	if *webMode {
+		// Konsole sofort umstellen; cage liest das Layout beim Start, der Kiosk-Dienst wird dafür neu gestartet.
+		webKeymap := func(k string) error {
+			if err := applyKeymap(k); err != nil {
+				return err
+			}
+			if err := writeXKBFile(xkbFile, k); err != nil {
+				return err
+			}
+			return runQuiet(ctx, runner, "systemctl", "restart", "betternas-installer-kiosk.service")
+		}
 		os.Exit(runWeb(webConfig{
 			listen: *listen, remote: !*noRemote, targets: targets, install: install,
-			applyKeymap: applyKeymap, logPath: *logPath, logf: logf,
+			applyKeymap: webKeymap, logPath: *logPath, logf: logf,
 		}))
 	}
 

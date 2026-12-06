@@ -8,12 +8,25 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/betternas/betternas/internal/installer"
 	"github.com/betternas/betternas/internal/installer/web"
 	"github.com/betternas/betternas/internal/version"
 )
+
+// xkbFile ist die Datei, aus der der Kiosk-Dienst das Tastaturlayout von cage liest.
+const xkbFile = "/run/betternas/xkb"
+
+// writeXKBFile schreibt Layout und Variante (XKB_DEFAULT_*) für cage nach path.
+func writeXKBFile(path, keymap string) error {
+	layout, variant := installer.Answers{Keymap: keymap}.XKB()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(path, []byte(fmt.Sprintf("XKB_DEFAULT_LAYOUT=%s\nXKB_DEFAULT_VARIANT=%s\n", layout, variant)), 0o644)
+}
 
 type webConfig struct {
 	listen      string

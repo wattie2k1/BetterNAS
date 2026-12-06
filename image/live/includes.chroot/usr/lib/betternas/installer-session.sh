@@ -1,7 +1,38 @@
 #!/bin/sh
 # Startet den Installer auf tty1 und danach erneut, falls er beendet wird.
+# Mit Grafik: Web-Installer plus Kiosk-Browser (betternas-installer-kiosk.service); ohne Grafik oder wenn
+# der Kiosk nicht startet: Textoberfläche.
+# shellcheck source=installer-mode.sh
+. /usr/lib/betternas/installer-mode.sh
+
+KIOSK=betternas-installer-kiosk.service
+
+# run_gui kehrt zurück, wenn der Web-Installer endet oder der Kiosk dauerhaft ausfällt (dann gilt: Text).
+run_gui() {
+	# shellcheck disable=SC2046
+	/usr/sbin/betternas-installer --web $(remote_flag) &
+	web=$!
+	systemctl start --no-block "$KIOSK"
+	while kill -0 "$web" 2>/dev/null; do
+		if systemctl is-failed --quiet "$KIOSK"; then
+			echo "Die grafische Oberfläche startet nicht, wechsle auf die Textoberfläche."
+			kill "$web" 2>/dev/null
+			wait "$web" 2>/dev/null
+			systemctl stop "$KIOSK" 2>/dev/null
+			return 1
+		fi
+		sleep 2
+	done
+	wait "$web"
+	return 0
+}
+
 while true; do
-	/usr/sbin/betternas-installer
+	if [ "$(choose_mode)" = gui ] && run_gui; then
+		:
+	else
+		/usr/sbin/betternas-installer
+	fi
 	echo
 	echo "Der Installer wurde beendet. Enter startet ihn erneut (Alt+F2: Konsole)."
 	read -r _
