@@ -10,7 +10,14 @@ choose_mode() {
 		echo text
 		return 0
 	fi
+	# Das DRM-Gerät kann nach dem Start der Sitzung erscheinen (langsame Maschinen): bis DRI_WAIT s warten.
+	waited=0
 	set -- "$dri"/card*
+	while [ ! -e "$1" ] && [ "$waited" -lt "${DRI_WAIT:-20}" ]; do
+		sleep 1
+		waited=$((waited + 1))
+		set -- "$dri"/card*
+	done
 	if [ ! -e "$1" ]; then
 		echo text
 		return 0

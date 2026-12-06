@@ -19,7 +19,7 @@ mkdir -p "$T/bin-without-cog"; cp "$T/bin/cage" "$T/bin-without-cog/cage"
 check() {
 	name="$1"; want="$2"; cmdline="$3"; dri="$4"; pathdir="$5"
 	printf '%s\n' "$cmdline" > "$T/cmdline"
-	got="$(CMDLINE_FILE="$T/cmdline" DRI_DIR="$dri" PATH="$pathdir:/usr/bin:/bin" sh -c ". '$LIB'; choose_mode")"
+	got="$(CMDLINE_FILE="$T/cmdline" DRI_DIR="$dri" DRI_WAIT=0 PATH="$pathdir:/usr/bin:/bin" sh -c ". '$LIB'; choose_mode")"
 	if [ "$got" = "$want" ]; then echo "OK   $name"; else echo "FAIL $name (erwartet $want, erhalten $got)"; fail=1; fi
 }
 
@@ -28,6 +28,14 @@ check "betternas.text erzwingt Text" text "boot=live betternas.text" "$T/dri-wit
 check "ohne card0 Text" text "boot=live" "$T/dri-empty" "$T/bin"
 check "ohne cog Text" text "boot=live" "$T/dri-with" "$T/bin-without-cog"
 check "DRI-Ordner fehlt ganz" text "boot=live" "$T/gibtsnicht" "$T/bin"
+
+# Das Grafikgerät erscheint auf langsamen Maschinen (Emulation) erst nach dem Start der Sitzung.
+mkdir -p "$T/dri-late"
+printf '%s\n' "boot=live" > "$T/cmdline"
+( sleep 1; : > "$T/dri-late/card0" ) &
+got="$(CMDLINE_FILE="$T/cmdline" DRI_DIR="$T/dri-late" DRI_WAIT=10 PATH="$T/bin:/usr/bin:/bin" sh -c ". '$LIB'; choose_mode")"
+if [ "$got" = gui ]; then echo "OK   wartet auf verspätetes card0"; else echo "FAIL wartet auf verspätetes card0 (erhalten $got)"; fail=1; fi
+wait
 
 # remote_flag <Name> <erwartet> <Kommandozeile>
 flag() {
