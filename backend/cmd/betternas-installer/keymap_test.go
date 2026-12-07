@@ -50,7 +50,7 @@ func TestConsoleKeymapIsCompiledFromXKB(t *testing.T) {
 	if err := consoleKeymap(context.Background(), r, "de-nodeadkeys"); err != nil {
 		t.Fatal(err)
 	}
-	if len(r.Calls) != 2 || r.Calls[1] != "loadkeys -" || string(r.Stdins[1]) != "keymaps 0-127\n" {
+	if len(r.Calls) != 2 || r.Calls[1] != "loadkeys -u -" || string(r.Stdins[1]) != "keymaps 0-127\n" {
 		t.Errorf("Aufrufe: %v %q", r.Calls, r.Stdins)
 	}
 }

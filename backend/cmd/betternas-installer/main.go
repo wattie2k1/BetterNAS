@@ -155,7 +155,7 @@ func consoleKeymap(ctx context.Context, r sysexec.Runner, keymap string) error {
 	if res.ExitCode != 0 {
 		return fmt.Errorf("ckbcomp fehlgeschlagen: %s", strings.TrimSpace(string(res.Stderr)))
 	}
-	load, err := r.Run(ctx, res.Stdout, "loadkeys", "-")
+	load, err := r.Run(ctx, res.Stdout, "loadkeys", "-u", "-") // Unicode-Modus: sonst „unknown keysym“
 	if err != nil {
 		return err
 	}
