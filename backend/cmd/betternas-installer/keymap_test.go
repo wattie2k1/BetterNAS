@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/betternas/betternas/internal/sysexec"
@@ -37,5 +39,32 @@ func TestRestartKioskResetsStartLimitFirst(t *testing.T) {
 	}
 	if len(r.Calls) != 2 || r.Calls[0] != want[0] || r.Calls[1] != want[1] {
 		t.Errorf("Aufrufe: %v", r.Calls)
+	}
+}
+
+// Das Live-System hat keine Layoutdateien für "loadkeys de"; die Tabelle wird mit ckbcomp aus XKB erzeugt.
+func TestConsoleKeymapIsCompiledFromXKB(t *testing.T) {
+	r := &sysexec.FakeRunner{Responses: map[string]sysexec.Result{
+		"ckbcomp -layout de -variant nodeadkeys": {Stdout: []byte("keymaps 0-127\n")},
+	}}
+	if err := consoleKeymap(context.Background(), r, "de-nodeadkeys"); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Calls) != 2 || r.Calls[1] != "loadkeys -" || string(r.Stdins[1]) != "keymaps 0-127\n" {
+		t.Errorf("Aufrufe: %v %q", r.Calls, r.Stdins)
+	}
+}
+
+func TestKioskLayoutChangesEvenIfConsoleFails(t *testing.T) {
+	r := &sysexec.FakeRunner{Responses: map[string]sysexec.Result{"ckbcomp": {ExitCode: 1}}}
+	path := filepath.Join(t.TempDir(), "xkb")
+	if err := kioskKeymap(context.Background(), r, io.Discard, path, "us"); err != nil {
+		t.Fatalf("Konsolenfehler darf den Kiosk nicht aufhalten: %v", err)
+	}
+	if got, _ := os.ReadFile(path); !strings.Contains(string(got), "XKB_DEFAULT_LAYOUT=us") {
+		t.Errorf("xkb: %q", got)
+	}
+	if last := r.Calls[len(r.Calls)-1]; last != "systemctl restart betternas-installer-kiosk.service" {
+		t.Errorf("Kiosk nicht neu gestartet: %v", r.Calls)
 	}
 }

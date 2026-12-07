@@ -65,19 +65,11 @@ func main() {
 		}
 		return err
 	}
-	applyKeymap := func(k string) error { return runQuiet(ctx, runner, "loadkeys", k) }
+	applyKeymap := func(k string) error { return consoleKeymap(ctx, runner, k) }
 
 	if *webMode {
 		// Konsole sofort umstellen; cage liest das Layout beim Start, der Kiosk-Dienst wird dafür neu gestartet.
-		webKeymap := func(k string) error {
-			if err := applyKeymap(k); err != nil {
-				return err
-			}
-			if err := writeXKBFile(xkbFile, k); err != nil {
-				return err
-			}
-			return restartKiosk(ctx, runner)
-		}
+		webKeymap := func(k string) error { return kioskKeymap(ctx, runner, logf, xkbFile, k) }
 		os.Exit(runWeb(webConfig{
 			listen: *listen, remote: !*noRemote, targets: targets, install: install,
 			applyKeymap: webKeymap, logPath: *logPath, logf: logf, debug: *debug,
@@ -146,6 +138,43 @@ func restartKiosk(ctx context.Context, r sysexec.Runner) error {
 		return err
 	}
 	return runQuiet(ctx, r, "systemctl", "restart", "betternas-installer-kiosk.service")
+}
+
+// consoleKeymap setzt das Layout der Textkonsole. Debian liefert keine fertigen Tabellen für "loadkeys de";
+// ckbcomp erzeugt sie aus den XKB-Daten.
+func consoleKeymap(ctx context.Context, r sysexec.Runner, keymap string) error {
+	layout, variant := installer.Answers{Keymap: keymap}.XKB()
+	args := []string{"-layout", layout}
+	if variant != "" {
+		args = append(args, "-variant", variant)
+	}
+	res, err := r.Run(ctx, nil, "ckbcomp", args...)
+	if err != nil {
+		return err
+	}
+	if res.ExitCode != 0 {
+		return fmt.Errorf("ckbcomp fehlgeschlagen: %s", strings.TrimSpace(string(res.Stderr)))
+	}
+	load, err := r.Run(ctx, res.Stdout, "loadkeys", "-")
+	if err != nil {
+		return err
+	}
+	if load.ExitCode != 0 {
+		return fmt.Errorf("loadkeys fehlgeschlagen: %s", strings.TrimSpace(string(load.Stderr)))
+	}
+	return nil
+}
+
+// kioskKeymap übernimmt das Layout für den Kiosk (cage liest es beim Start). Die Textkonsole ist nur Nebensache:
+// scheitert sie, wird das protokolliert, aber der Kiosk bekommt das Layout trotzdem.
+func kioskKeymap(ctx context.Context, r sysexec.Runner, logf io.Writer, path, keymap string) error {
+	if err := consoleKeymap(ctx, r, keymap); err != nil {
+		fmt.Fprintf(logf, "Konsolenlayout %s nicht gesetzt: %v\n", keymap, err)
+	}
+	if err := writeXKBFile(path, keymap); err != nil {
+		return err
+	}
+	return restartKiosk(ctx, r)
 }
 
 func runQuiet(ctx context.Context, r sysexec.Runner, name string, args ...string) error {

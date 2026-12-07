@@ -115,6 +115,15 @@ describe('Installer-Store', () => {
     expect(api.setKeymap).toHaveBeenCalledWith('us')
   })
 
+  it('bleibt auf dem Tastaturschritt und zeigt den Fehler, wenn das Layout nicht gesetzt werden kann', async () => {
+    const s = await fresh()
+    vi.mocked(api.setKeymap).mockRejectedValue(new Error('Tastaturlayout konnte nicht gesetzt werden'))
+    s.step = 1
+    await s.next()
+    expect(s.step).toBe(1)
+    expect(s.errors[0].message).toContain('Tastaturlayout')
+  })
+
   it('ohne sessionStorage (Kiosk-Neustart) kommt der Stand vom Server, ohne Passwort', async () => {
     vi.mocked(api.getState).mockResolvedValue({
       ...state,

@@ -15,6 +15,8 @@ SupplementaryGroups=video input render
 StateDirectory=bnas-kiosk
 RuntimeDirectory=bnas-kiosk
 RuntimeDirectoryMode=0700
+# Standardlayout wie im Assistenten vorausgewählt; /run/betternas/xkb (nach der Wahl) überschreibt es.
+Environment=XKB_DEFAULT_LAYOUT=de
 EnvironmentFile=-/run/betternas/xkb
 Environment=XDG_RUNTIME_DIR=/run/bnas-kiosk
 Environment=HOME=/var/lib/bnas-kiosk

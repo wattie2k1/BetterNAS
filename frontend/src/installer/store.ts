@@ -91,7 +91,15 @@ export const useInstaller = defineStore('installer', () => {
     if (step.value < STEPS.length - 1) step.value++
     await persist()
     // Das Layout erst jetzt anwenden: cage startet dafür den Kiosk neu, die Seite lädt dann den gespeicherten Stand.
-    if (name === 'keymap') await api.setKeymap(answers.value.keymap).catch(() => {})
+    if (name === 'keymap') {
+      try {
+        await api.setKeymap(answers.value.keymap)
+      } catch (e) {
+        step.value = STEPS.indexOf('keymap')
+        errors.value = [{ field: 'keymap', message: e instanceof Error ? e.message : String(e) }]
+        await persist()
+      }
+    }
   }
 
   function back() {
