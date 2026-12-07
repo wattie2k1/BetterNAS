@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -135,5 +136,56 @@ func TestCodeFormat(t *testing.T) {
 	a := NewAccess(true)
 	if !regexp.MustCompile(`^[0-9]{6}$`).MatchString(a.Code()) || a.Code() != a.Code() {
 		t.Errorf("Code: %q", a.Code())
+	}
+}
+
+func TestLoopbackAccessShowsCodeAndAddresses(t *testing.T) {
+	a := NewAccess(true).WithAddresses(func() []string { return []string{"http://192.168.1.5:8080"} })
+	h := a.Middleware(&reached{})
+	rec := call(h, "127.0.0.1:5000", "GET", "/api/access", "")
+	body := rec.Body.String()
+	if rec.Code != 200 || !strings.Contains(body, `"code":"`+a.Code()+`"`) || !strings.Contains(body, "192.168.1.5:8080") {
+		t.Errorf("%d %s", rec.Code, body)
+	}
+	// Aus dem Netz darf der Code nie erscheinen.
+	rec = call(h, "192.168.1.20:5000", "GET", "/api/access", "")
+	if strings.Contains(rec.Body.String(), a.Code()) {
+		t.Errorf("Code im Netz sichtbar: %s", rec.Body)
+	}
+}
+
+func TestLoopbackAccessWithoutRemoteHasNoCode(t *testing.T) {
+	a := NewAccess(false)
+	rec := call(a.Middleware(&reached{}), "127.0.0.1:5000", "GET", "/api/access", "")
+	if strings.Contains(rec.Body.String(), `"code"`) {
+		t.Errorf("Code trotz --no-remote: %s", rec.Body)
+	}
+}
+
+func TestManyAddressesShareOneGlobalLimit(t *testing.T) {
+	now := time.Unix(1000, 0)
+	a := NewAccess(true).WithClock(func() time.Time { return now })
+	h := a.Middleware(&reached{})
+	wrong := "000000"
+	if a.Code() == wrong {
+		wrong = "000001"
+	}
+	locked := 0
+	for i := 0; i < 40; i++ { // jedes Mal eine andere Adresse
+		rec := call(h, "[2001:db8::"+strconv.Itoa(i+1)+"]:5000", "POST", "/api/unlock", `{"code":"`+wrong+`"}`)
+		if rec.Code == 429 {
+			locked++
+		}
+	}
+	if locked == 0 {
+		t.Fatal("kein globales Limit: 40 Fehlversuche von 40 Adressen")
+	}
+	// Auch der richtige Code wird in der Sperre abgewiesen, danach geht es wieder.
+	if rec := call(h, "[2001:db8::99]:5000", "POST", "/api/unlock", `{"code":"`+a.Code()+`"}`); rec.Code != 429 {
+		t.Errorf("richtiger Code in der Sperre: %d", rec.Code)
+	}
+	now = now.Add(lockoutDuration + time.Second)
+	if rec := call(h, "[2001:db8::99]:5000", "POST", "/api/unlock", `{"code":"`+a.Code()+`"}`); rec.Code != 204 {
+		t.Errorf("nach Ablauf: %d", rec.Code)
 	}
 }

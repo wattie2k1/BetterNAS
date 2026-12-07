@@ -29,6 +29,11 @@ choose_mode() {
 	echo gui
 }
 
+# installing ist wahr, solange der Installer eine Installation ausführt (Marke wird vom Installer gesetzt).
+installing() {
+	[ -e "${INSTALLING_FILE:-/run/betternas/installing}" ]
+}
+
 # remote_flag gibt --no-remote aus, wenn der Zugriff aus dem Netz abgeschaltet ist (betternas.remote=0).
 remote_flag() {
 	cmdline="${CMDLINE_FILE:-/proc/cmdline}"

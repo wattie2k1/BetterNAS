@@ -38,6 +38,8 @@ export interface ServerState {
   keymaps: string[]
   defaults: Partial<Answers>
   minRootSizeGiB: number
+  /** Letzter Stand des Assistenten (ohne Passwörter), falls die Seite neu geladen wurde. */
+  draft?: { step: number; answers: Partial<Answers> } | null
 }
 
 export interface FieldError {

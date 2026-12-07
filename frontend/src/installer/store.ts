@@ -40,6 +40,8 @@ export const useInstaller = defineStore('installer', () => {
   function persist() {
     const safe = { ...answers.value, adminPassword: '', confirmWipe: '' }
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ step: step.value, answers: safe }))
+    // Der Browser kann mit dem Kiosk neu starten (Tastaturwechsel); der Server hält den Stand ohne Passwörter.
+    return api.saveDraft(step.value, safe as Answers).catch(() => {})
   }
 
   async function load() {
@@ -47,9 +49,10 @@ export const useInstaller = defineStore('installer', () => {
     answers.value = { ...emptyAnswers(), ...state.value.defaults } as Answers
     step.value = 0
     const raw = sessionStorage.getItem(STORAGE_KEY)
-    if (raw) {
+    const serverDraft = state.value.draft ? JSON.stringify(state.value.draft) : null
+    if (raw || serverDraft) {
       try {
-        const saved = JSON.parse(raw)
+        const saved = JSON.parse((raw ?? serverDraft) as string)
         answers.value = { ...answers.value, ...saved.answers, adminPassword: '', confirmWipe: '' }
         step.value = Math.min(Math.max(Number(saved.step) || 0, 0), STEPS.length - 1)
       } catch {
@@ -86,7 +89,9 @@ export const useInstaller = defineStore('installer', () => {
       }
     }
     if (step.value < STEPS.length - 1) step.value++
-    persist()
+    await persist()
+    // Das Layout erst jetzt anwenden: cage startet dafür den Kiosk neu, die Seite lädt dann den gespeicherten Stand.
+    if (name === 'keymap') await api.setKeymap(answers.value.keymap).catch(() => {})
   }
 
   function back() {
@@ -95,10 +100,8 @@ export const useInstaller = defineStore('installer', () => {
     persist()
   }
 
-  async function setKeymap(keymap: string) {
+  function chooseKeymap(keymap: string) {
     answers.value.keymap = keymap
-    persist()
-    await api.setKeymap(keymap)
   }
 
   async function confirmAndInstall() {
@@ -115,5 +118,5 @@ export const useInstaller = defineStore('installer', () => {
     }
   }
 
-  return { state, step, answers, password2, errors, busy, installError, t, load, next, back, setKeymap, confirmAndInstall }
+  return { state, step, answers, password2, errors, busy, installError, t, load, next, back, chooseKeymap, confirmAndInstall }
 })

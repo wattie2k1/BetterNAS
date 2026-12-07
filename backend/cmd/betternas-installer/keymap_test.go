@@ -1,9 +1,12 @@
 package main
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/betternas/betternas/internal/sysexec"
 )
 
 func TestKeymapWritesXKBFile(t *testing.T) {
@@ -20,5 +23,19 @@ func TestKeymapWritesXKBFile(t *testing.T) {
 		if err != nil || string(got) != want {
 			t.Errorf("%s: %q, %v", keymap, got, err)
 		}
+	}
+}
+
+func TestRestartKioskResetsStartLimitFirst(t *testing.T) {
+	r := &sysexec.FakeRunner{}
+	if err := restartKiosk(context.Background(), r); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"systemctl reset-failed betternas-installer-kiosk.service",
+		"systemctl restart betternas-installer-kiosk.service",
+	}
+	if len(r.Calls) != 2 || r.Calls[0] != want[0] || r.Calls[1] != want[1] {
+		t.Errorf("Aufrufe: %v", r.Calls)
 	}
 }

@@ -40,6 +40,7 @@ function onKey(e: KeyboardEvent) {
 /** checking → code | disabled | open; erst „open“ lädt den Zustand und verbindet den Fortschritt. */
 const gate = ref<'checking' | 'code' | 'disabled' | 'open'>('checking')
 const msg = ref<ProgressMsg | null>(null)
+const remote = ref<{ code: string; addresses: string[] } | null>(null) // nur auf dem Gerät selbst sichtbar
 const dismissed = ref(false) // Fehlerseite weggeklickt: wieder den Assistenten zeigen
 let stopProgress: (() => void) | undefined
 
@@ -58,7 +59,10 @@ async function init() {
   const a = await api.access()
   if (a.disabled) gate.value = 'disabled'
   else if (a.required && !a.unlocked) gate.value = 'code'
-  else await open()
+  else {
+    if (a.code) remote.value = { code: a.code, addresses: a.addresses ?? [] }
+    await open()
+  }
 }
 
 onMounted(() => {
@@ -96,5 +100,8 @@ onBeforeUnmount(() => {
         <Button type="submit" :disabled="s.busy || !canContinue" :label="isSummary ? s.t('sum.install') : s.t('btn.next')" />
       </div>
     </form>
+    <p v-if="remote && gate === 'open'" class="remote-hint" data-test="remote-hint">
+      {{ s.t('remote.hint', remote.addresses.join(', ') || '—', remote.code) }}
+    </p>
   </main>
 </template>

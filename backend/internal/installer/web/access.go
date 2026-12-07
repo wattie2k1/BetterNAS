@@ -16,6 +16,8 @@ const (
 	cookieName      = "bnas_inst"
 	maxWrongCodes   = 3
 	lockoutDuration = 30 * time.Second
+	// maxWrongTotal begrenzt Fehlversuche über alle Adressen (IPv6 liefert einem Angreifer beliebig viele).
+	maxWrongTotal = 10
 )
 
 // Access schützt die API: Verbindungen von der eigenen Maschine (die Kiosk-Sitzung) sind frei, aus dem Netz
@@ -25,9 +27,12 @@ type Access struct {
 	code   string
 	token  string
 	now    func() time.Time
+	addrs  func() []string
 
-	mu    sync.Mutex
-	fails map[string]*failState
+	mu          sync.Mutex
+	fails       map[string]*failState
+	totalFails  int
+	totalLocked time.Time
 }
 
 type failState struct {
@@ -52,6 +57,9 @@ func NewAccess(remote bool) *Access {
 
 // WithClock ersetzt die Uhr (Tests).
 func (a *Access) WithClock(now func() time.Time) *Access { a.now = now; return a }
+
+// WithAddresses setzt die Adressen, die dem Gerät selbst zusammen mit dem Code angezeigt werden.
+func (a *Access) WithAddresses(f func() []string) *Access { a.addrs = f; return a }
 
 // Code ist der sechsstellige Zugangscode dieses Prozesses.
 func (a *Access) Code() string { return a.code }
@@ -78,6 +86,10 @@ func (a *Access) unlocked(r *http.Request) bool {
 func (a *Access) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		host := remoteHost(r)
+		if isLoopback(host) && r.URL.Path == "/api/access" && r.Method == http.MethodGet {
+			a.handleLocalAccess(w)
+			return
+		}
 		if isLoopback(host) || !strings.HasPrefix(r.URL.Path, "/api/") {
 			next.ServeHTTP(w, r)
 			return
@@ -99,6 +111,18 @@ func (a *Access) Middleware(next http.Handler) http.Handler {
 	})
 }
 
+// handleLocalAccess antwortet der Kiosk-Sitzung: kein Code nötig, aber der Code für Fremde wird ihr angezeigt.
+func (a *Access) handleLocalAccess(w http.ResponseWriter) {
+	out := map[string]any{"required": false, "unlocked": true}
+	if a.remote {
+		out["code"] = a.code
+		if a.addrs != nil {
+			out["addresses"] = a.addrs()
+		}
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
 func (a *Access) handleUnlock(w http.ResponseWriter, r *http.Request, host string) {
 	var req struct {
 		Code string `json:"code"`
@@ -109,6 +133,10 @@ func (a *Access) handleUnlock(w http.ResponseWriter, r *http.Request, host strin
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if now := a.now(); now.Before(a.totalLocked) {
+		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "Zu viele Versuche, bitte kurz warten"})
+		return
+	}
 	st := a.fails[host]
 	if st == nil {
 		st = &failState{}
@@ -122,6 +150,11 @@ func (a *Access) handleUnlock(w http.ResponseWriter, r *http.Request, host strin
 	}
 	if subtle.ConstantTimeCompare([]byte(req.Code), []byte(a.code)) != 1 {
 		st.count++
+		if a.totalFails++; a.totalFails >= maxWrongTotal {
+			a.totalLocked = a.now().Add(lockoutDuration)
+			a.totalFails = 0
+			a.fails = map[string]*failState{} // die Adressliste wächst sonst mit jedem Angreifer-Host
+		}
 		if st.count >= maxWrongCodes {
 			st.locked = a.now().Add(lockoutDuration)
 		}

@@ -15,5 +15,5 @@ const options = computed(() => (s.state?.keymaps ?? []).map((k) => ({ value: k, 
 </script>
 
 <template>
-  <ChoiceList :model-value="s.answers.keymap" :options="options" :label="s.t('step.keymap')" @update:model-value="s.setKeymap" />
+  <ChoiceList :model-value="s.answers.keymap" :options="options" :label="s.t('step.keymap')" @update:model-value="s.chooseKeymap" />
 </template>

@@ -25,6 +25,7 @@ async function setup(targets = [disk]) {
   vi.mocked(api.access).mockResolvedValue({ required: false, unlocked: true })
   vi.stubGlobal('WebSocket', class { onmessage = null; onclose = null; close() {} })
   vi.mocked(api.setKeymap).mockResolvedValue(undefined)
+  vi.mocked(api.saveDraft).mockResolvedValue(undefined)
   setActivePinia(createPinia())
   const store = useInstaller()
   await store.load()
@@ -52,11 +53,29 @@ describe('ChoiceList', () => {
 })
 
 describe('Schritte', () => {
-  it('Keymap: Wechsel ruft setKeymap am Server', async () => {
-    await setup()
+  it('Keymap: Wechsel wählt nur aus, der Server wird erst bei „Weiter“ gerufen', async () => {
+    const store = await setup()
     const w = mount(Keymap, { global })
     await w.findAll('[role=option]')[2].trigger('click')
-    expect(api.setKeymap).toHaveBeenCalledWith('us')
+    expect(store.answers.keymap).toBe('us')
+    expect(api.setKeymap).not.toHaveBeenCalled()
+  })
+
+  it('zeigt auf dem Gerät Adresse und Code für den Zugriff aus dem Netz', async () => {
+    await setup()
+    vi.mocked(api.access).mockResolvedValue({ required: false, unlocked: true, code: '123456', addresses: ['http://192.168.1.5:8080'] })
+    const app = mount(InstallerApp, { global })
+    await flushPromises()
+    const hint = app.find('[data-test=remote-hint]')
+    expect(hint.text()).toContain('123456')
+    expect(hint.text()).toContain('192.168.1.5:8080')
+  })
+
+  it('zeigt ohne Code keinen Fernzugriffs-Hinweis', async () => {
+    await setup()
+    const app = mount(InstallerApp, { global })
+    await flushPromises()
+    expect(app.find('[data-test=remote-hint]').exists()).toBe(false)
   })
 
   it('Disk ohne Datenträger zeigt den Hinweis; die App erlaubt kein Weiter', async () => {

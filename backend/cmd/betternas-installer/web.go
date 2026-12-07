@@ -45,7 +45,7 @@ func runWeb(c webConfig) int {
 	srv := web.New(web.Deps{
 		Targets: c.targets, Interfaces: interfaces(), ApplyKeymap: c.applyKeymap,
 		Timezones: timezoneExists, Install: c.install, Reboot: reboot,
-		LogPath: c.logPath, Version: version.Version, Log: c.logf,
+		LogPath: c.logPath, Version: version.Version, Log: c.logf, RunningFile: runningFile,
 	})
 	ln, err := net.Listen("tcp", c.listen)
 	if err != nil {
@@ -53,6 +53,7 @@ func runWeb(c webConfig) int {
 		return 1
 	}
 	port := ln.Addr().(*net.TCPAddr).Port
+	acc.WithAddresses(func() []string { return accessURLs(port) })
 	out := io.Writer(os.Stdout)
 	if c.debug {
 		if con, err := os.OpenFile("/dev/console", os.O_WRONLY, 0); err == nil {
@@ -69,6 +70,21 @@ func runWeb(c webConfig) int {
 	return 0
 }
 
+// runningFile existiert, solange eine Installation läuft (installer-session.sh fällt dann nicht auf Text zurück).
+const runningFile = "/run/betternas/installing"
+
+// accessURLs sind die Adressen, unter denen der Installer im Netz erreichbar ist.
+func accessURLs(port int) []string {
+	var out []string
+	addrs, _ := net.InterfaceAddrs()
+	for _, a := range addrs {
+		if ipn, ok := a.(*net.IPNet); ok && ipn.IP.To4() != nil && !ipn.IP.IsLoopback() {
+			out = append(out, fmt.Sprintf("http://%s:%d", ipn.IP, port))
+		}
+	}
+	return out
+}
+
 // printAccess schreibt die Adressen und den Code für die Konsole des Geräts (tty1).
 func printAccess(w io.Writer, port int, acc *web.Access, remote bool) {
 	fmt.Fprintf(w, "BetterNAS-Installer %s\n", version.Version)
@@ -76,11 +92,8 @@ func printAccess(w io.Writer, port int, acc *web.Access, remote bool) {
 		fmt.Fprintf(w, "Weboberfläche: nur auf diesem Gerät (http://127.0.0.1:%d)\n", port)
 		return
 	}
-	addrs, _ := net.InterfaceAddrs()
-	for _, a := range addrs {
-		if ipn, ok := a.(*net.IPNet); ok && ipn.IP.To4() != nil && !ipn.IP.IsLoopback() {
-			fmt.Fprintf(w, "Weboberfläche: http://%s:%d\n", ipn.IP, port)
-		}
+	for _, u := range accessURLs(port) {
+		fmt.Fprintf(w, "Weboberfläche: %s\n", u)
 	}
 	fmt.Fprintf(w, "Code: %s\n", acc.Code())
 }

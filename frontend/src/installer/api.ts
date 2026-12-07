@@ -25,6 +25,8 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 export const getState = () => call<ServerState>('GET', '/api/state')
 export const validate = async (step: string, answers: Answers): Promise<FieldError[]> =>
   (await call<{ errors: FieldError[] }>('POST', '/api/validate', { step, answers })).errors
+/** Speichert den Stand des Assistenten (ohne Passwörter) am Server, damit er einen Neustart des Kiosks übersteht. */
+export const saveDraft = (step: number, answers: Answers) => call<void>('PUT', '/api/draft', { step, answers })
 export const setKeymap = (keymap: string) => call<void>('POST', '/api/keymap', { keymap })
 export const install = (answers: Answers) => call<void>('POST', '/api/install', { answers })
 export const reboot = () => call<void>('POST', '/api/reboot')
@@ -33,6 +35,9 @@ export interface AccessInfo {
   required: boolean
   unlocked: boolean
   disabled?: boolean
+  /** Nur für die Kiosk-Sitzung: Code und Adressen für den Zugriff aus dem Netz. */
+  code?: string
+  addresses?: string[]
 }
 
 /** Zugriffsstatus: lokal frei, aus dem Netz mit Code, oder (403) abgeschaltet. */

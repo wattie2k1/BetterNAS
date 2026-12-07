@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 	"sync"
 
@@ -29,6 +31,8 @@ type Deps struct {
 	Version     string
 	// Log erhält Ereignisprotokoll des Servers (nie Antworten oder Passwörter); darf nil sein.
 	Log io.Writer
+	// RunningFile existiert, solange eine Installation läuft (installer-session.sh fällt dann nicht auf Text zurück); darf leer sein.
+	RunningFile string
 }
 
 // ProgressMsg ist eine Nachricht von /api/progress.
@@ -45,13 +49,20 @@ type FieldError struct {
 	Message string `json:"message"`
 }
 
+// draft ist der Stand des Assistenten (ohne Geheimnisse); er überlebt das Neuladen der Seite, etwa beim Neustart des Kiosks.
+type draft struct {
+	Step    int               `json:"step"`
+	Answers installer.Answers `json:"answers"`
+}
+
 // Server liefert die API des Web-Installers.
 type Server struct {
 	d Deps
 
-	mu   sync.Mutex
-	cur  ProgressMsg
-	subs map[chan ProgressMsg]struct{}
+	mu    sync.Mutex
+	cur   ProgressMsg
+	draft *draft
+	subs  map[chan ProgressMsg]struct{}
 }
 
 // New erzeugt den Server.
@@ -77,6 +88,7 @@ func (s *Server) Handler() http.Handler {
 		writeJSON(w, http.StatusOK, map[string]bool{"required": false, "unlocked": true}) // lokal: kein Code nötig
 	})
 	mux.HandleFunc("GET /api/state", s.handleState)
+	mux.HandleFunc("PUT /api/draft", s.handleDraft)
 	mux.HandleFunc("POST /api/validate", s.handleValidate)
 	mux.HandleFunc("POST /api/keymap", s.handleKeymap)
 	mux.HandleFunc("POST /api/install", s.handleInstall)
@@ -130,7 +142,11 @@ func (s *Server) handleState(w http.ResponseWriter, _ *http.Request) {
 	for _, k := range []string{"adminPassword", "confirmWipe", "adminSSHKey"} {
 		delete(defaults, k)
 	}
+	s.mu.Lock()
+	dr := s.draft
+	s.mu.Unlock()
 	writeJSON(w, http.StatusOK, map[string]any{
+		"draft":          dr,
 		"version":        s.d.Version,
 		"targets":        targets,
 		"interfaces":     s.d.Interfaces,
@@ -139,6 +155,19 @@ func (s *Server) handleState(w http.ResponseWriter, _ *http.Request) {
 		"defaults":       defaults,
 		"minRootSizeGiB": installer.MinRootSizeGiB,
 	})
+}
+
+func (s *Server) handleDraft(w http.ResponseWriter, r *http.Request) {
+	var d draft
+	if err := decode(r, &d); err != nil || d.Step < 0 || d.Step > 20 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Ungültige Anfrage"})
+		return
+	}
+	d.Answers.AdminPassword, d.Answers.ConfirmWipe, d.Answers.AdminSSHKey = "", "", ""
+	s.mu.Lock()
+	s.draft = &d
+	s.mu.Unlock()
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Server) handleValidate(w http.ResponseWriter, r *http.Request) {
@@ -213,13 +242,27 @@ func (s *Server) handleInstall(w http.ResponseWriter, r *http.Request) {
 	}
 	s.setLocked(ProgressMsg{State: "running"})
 	s.mu.Unlock()
+	s.setRunningFile(true)
 
 	s.logf("Installation auf %s gestartet", a.TargetDevice)
 	go s.run(layout, a)
 	w.WriteHeader(http.StatusAccepted)
 }
 
+func (s *Server) setRunningFile(on bool) {
+	if s.d.RunningFile == "" {
+		return
+	}
+	if on {
+		_ = os.MkdirAll(filepath.Dir(s.d.RunningFile), 0o755)
+		_ = os.WriteFile(s.d.RunningFile, nil, 0o644)
+	} else {
+		_ = os.Remove(s.d.RunningFile)
+	}
+}
+
 func (s *Server) run(l installer.Layout, a installer.Answers) {
+	defer s.setRunningFile(false)
 	err := s.d.Install(context.Background(), l, a, func(step string, percent int) {
 		s.mu.Lock()
 		s.setLocked(ProgressMsg{State: "running", Step: step, Percent: percent})

@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -276,4 +278,55 @@ func TestAccessIsOpenLocally(t *testing.T) {
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"required":false`) {
 		t.Errorf("%d %s", rec.Code, rec.Body)
 	}
+}
+
+func TestDraftSurvivesReloadWithoutSecrets(t *testing.T) {
+	f := newFixture()
+	a := validAnswers()
+	a.Language = "en"
+	rec := do(t, f.s.Handler(), "PUT", "/api/draft", map[string]any{"step": 2, "answers": a})
+	if rec.Code != 204 {
+		t.Fatalf("Status %d: %s", rec.Code, rec.Body)
+	}
+	st := do(t, f.s.Handler(), "GET", "/api/state", nil)
+	var out struct {
+		Draft *struct {
+			Step    int
+			Answers map[string]any
+		}
+	}
+	if err := json.Unmarshal(st.Body.Bytes(), &out); err != nil || out.Draft == nil {
+		t.Fatalf("kein Entwurf: %v %s", err, st.Body)
+	}
+	if out.Draft.Step != 2 || out.Draft.Answers["language"] != "en" {
+		t.Errorf("Entwurf: %+v", out.Draft)
+	}
+	if strings.Contains(st.Body.String(), testPassword) {
+		t.Error("Passwort im Zustand")
+	}
+	for _, k := range []string{"adminPassword", "confirmWipe", "adminSSHKey"} {
+		if v, ok := out.Draft.Answers[k]; ok && v != "" {
+			t.Errorf("Entwurf enthält %s", k)
+		}
+	}
+}
+
+func TestRunningFileExistsOnlyWhileInstalling(t *testing.T) {
+	f := newFixture()
+	marker := filepath.Join(t.TempDir(), "installing")
+	f.s.d.RunningFile = marker
+	do(t, f.s.Handler(), "POST", "/api/install", map[string]any{"answers": validAnswers()})
+	<-f.steps
+	if _, err := os.Stat(marker); err != nil {
+		t.Errorf("Marker fehlt während der Installation: %v", err)
+	}
+	close(f.release)
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		if _, err := os.Stat(marker); err != nil {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Error("Marker bleibt nach der Installation")
 }

@@ -56,4 +56,9 @@ dflag() {
 dflag "betternas.debug gibt --debug aus" "--debug" "boot=live betternas.debug"
 dflag "ohne betternas.debug kein --debug" "" "boot=live"
 
+# installing: wahr, solange der Installer die Marke /run/betternas/installing gesetzt hat
+: > "$T/installing"
+if INSTALLING_FILE="$T/installing" sh -c ". '$LIB'; installing"; then echo "OK   installing bei vorhandener Marke"; else echo "FAIL installing bei vorhandener Marke"; fail=1; fi
+if INSTALLING_FILE="$T/gibtsnicht" sh -c ". '$LIB'; installing"; then echo "FAIL installing ohne Marke"; fail=1; else echo "OK   installing ohne Marke"; fi
+
 exit $fail

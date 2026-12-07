@@ -15,6 +15,13 @@ run_gui() {
 	systemctl start --no-block "$KIOSK"
 	while kill -0 "$web" 2>/dev/null; do
 		if systemctl is-failed --quiet "$KIOSK"; then
+			if installing; then
+				# Mitten in der Installation nie auf Text zurückfallen (der Installer würde beendet): Kiosk neu starten.
+				systemctl reset-failed "$KIOSK" 2>/dev/null
+				systemctl start --no-block "$KIOSK"
+				sleep 5
+				continue
+			fi
 			echo "Die grafische Oberfläche startet nicht, wechsle auf die Textoberfläche."
 			journalctl -u "$KIOSK" -n 25 --no-pager 2>&1 | tee /dev/console
 			kill "$web" 2>/dev/null

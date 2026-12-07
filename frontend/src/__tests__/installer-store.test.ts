@@ -28,6 +28,7 @@ beforeEach(() => {
   vi.mocked(api.getState).mockResolvedValue(state)
   vi.mocked(api.validate).mockResolvedValue([])
   vi.mocked(api.setKeymap).mockResolvedValue(undefined)
+  vi.mocked(api.saveDraft).mockResolvedValue(undefined)
   vi.mocked(api.install).mockResolvedValue(undefined)
 })
 
@@ -94,11 +95,36 @@ describe('Installer-Store', () => {
     expect(again.step).toBe(1)
   })
 
-  it('setKeymap ruft den Server und übernimmt das Layout', async () => {
+  it('Layoutwahl übernimmt nur die Auswahl: der Kiosk wird nicht bei jedem Pfeiltastendruck neu gestartet', async () => {
     const s = await fresh()
-    await s.setKeymap('us')
-    expect(api.setKeymap).toHaveBeenCalledWith('us')
+    s.chooseKeymap('us')
     expect(s.answers.keymap).toBe('us')
+    expect(api.setKeymap).not.toHaveBeenCalled()
+  })
+
+  it('Weiter auf dem Tastaturschritt speichert erst den Entwurf und wendet dann das Layout an', async () => {
+    const s = await fresh()
+    const order: string[] = []
+    vi.mocked(api.saveDraft).mockImplementation(async () => { order.push('draft') })
+    vi.mocked(api.setKeymap).mockImplementation(async () => { order.push('keymap') })
+    s.step = 1
+    s.chooseKeymap('us')
+    await s.next()
+    expect(s.step).toBe(2)
+    expect(order).toEqual(['draft', 'keymap'])
+    expect(api.setKeymap).toHaveBeenCalledWith('us')
+  })
+
+  it('ohne sessionStorage (Kiosk-Neustart) kommt der Stand vom Server, ohne Passwort', async () => {
+    vi.mocked(api.getState).mockResolvedValue({
+      ...state,
+      draft: { step: 2, answers: { ...state.defaults, language: 'en', keymap: 'us', adminPassword: 'geheim' } },
+    } as never)
+    const s = await fresh()
+    expect(s.step).toBe(2)
+    expect(s.answers.language).toBe('en')
+    expect(s.answers.keymap).toBe('us')
+    expect(s.answers.adminPassword).toBe('')
   })
 
   it('confirmAndInstall setzt confirmWipe auf das Zielgerät', async () => {

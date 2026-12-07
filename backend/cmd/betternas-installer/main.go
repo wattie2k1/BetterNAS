@@ -76,7 +76,7 @@ func main() {
 			if err := writeXKBFile(xkbFile, k); err != nil {
 				return err
 			}
-			return runQuiet(ctx, runner, "systemctl", "restart", "betternas-installer-kiosk.service")
+			return restartKiosk(ctx, runner)
 		}
 		os.Exit(runWeb(webConfig{
 			listen: *listen, remote: !*noRemote, targets: targets, install: install,
@@ -137,6 +137,15 @@ func timezoneExists(tz string) bool {
 	}
 	st, err := os.Stat(filepath.Join("/usr/share/zoneinfo", tz))
 	return err == nil && !st.IsDir()
+}
+
+// restartKiosk startet den Kiosk neu, damit cage das neue Layout liest. systemd zählt auch manuelle Neustarts
+// zum Startlimit; ohne reset-failed würde mehrfaches Umschalten den Kiosk "failed" setzen und den Rückfall auf Text auslösen.
+func restartKiosk(ctx context.Context, r sysexec.Runner) error {
+	if err := runQuiet(ctx, r, "systemctl", "reset-failed", "betternas-installer-kiosk.service"); err != nil {
+		return err
+	}
+	return runQuiet(ctx, r, "systemctl", "restart", "betternas-installer-kiosk.service")
 }
 
 func runQuiet(ctx context.Context, r sysexec.Runner, name string, args ...string) error {
