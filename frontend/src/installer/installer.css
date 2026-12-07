@@ -1,5 +1,13 @@
 /* Installer: dunkles Design wie das Boot-Menü. Bewusst ohne backdrop-filter und ohne Dauer-Animation
    (Software-Rendering auf schwachen Geräten). */
+/* style.css legt das Hintergrundbild fest verankert auf html/body. Der Installer verdeckt es vollständig, ohne 3D
+   kostet es aber bei jeder Änderung Zeit. */
+html,
+body {
+  background: #080b18;
+  background-attachment: scroll;
+}
+
 .installer {
   min-height: 100vh;
   display: grid;

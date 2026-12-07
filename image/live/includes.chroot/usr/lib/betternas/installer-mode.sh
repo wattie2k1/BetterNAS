@@ -49,3 +49,30 @@ debug_flag() {
 		echo --debug
 	fi
 }
+
+# render_env gibt "WLR_RENDERER=pixman" aus, wenn keine Grafikkarte 3D beschleunigt (VM-Grafik, Framebuffer,
+# Server-Chips). cage zeichnet dann direkt in Software statt über Mesa/llvmpipe; unter Emulation entstehen
+# so keine schwarzen Blöcke. Unbekannte Treiber bleiben unverändert, sonst verlöre echte Hardware die GPU.
+render_env() {
+	drm="${DRM_SYS:-/sys/class/drm}"
+	found=0
+	for card in "$drm"/card[0-9]*; do
+		case "${card##*/}" in *-*) continue ;; esac
+		[ -e "$card/device/driver" ] || continue
+		driver="$(readlink -f "$card/device/driver")"
+		case "${driver##*/}" in
+			virtio_gpu | virtio-pci)
+				# Bit 0 der virtio-Features ist VIRTIO_GPU_F_VIRGL (3D über den Wirt).
+				case "$(cat "$card/device/features" "$card"/device/virtio*/features 2>/dev/null)" in
+					1*) return 0 ;;
+				esac
+				;;
+			bochs-drm | qxl | cirrus | cirrus-qemu | simple-framebuffer | ast | mgag200 | hyperv_drm) ;;
+			*) return 0 ;;
+		esac
+		found=1
+	done
+	if [ "$found" = 1 ]; then
+		echo WLR_RENDERER=pixman
+	fi
+}
