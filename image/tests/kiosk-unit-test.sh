@@ -24,6 +24,8 @@ has "Neustart bei Fehler" '^Restart=on-failure$' "$UNIT"
 has "nach drei Fehlstarts in 30 s Schluss" '^StartLimitBurst=3$' "$UNIT"
 has "Intervall 30 s" '^StartLimitIntervalSec=30$' "$UNIT"
 has "Layout aus /run/betternas/xkb" '^EnvironmentFile=-/run/betternas/xkb$' "$UNIT"
+has "Renderer aus /run/betternas/render" '^EnvironmentFile=-/run/betternas/render$' "$UNIT"
+has "Sitzung schreibt die Renderer-Datei" 'render_env > /run/betternas/render' "$INC/usr/lib/betternas/installer-session.sh"
 has "cage startet cog auf den Installer" '^ExecStart=/usr/bin/cage -- /usr/bin/cog http://127\.0\.0\.1:8080/$' "$UNIT"
 has "seatd als Sitzverwaltung" '^LIBSEAT_BACKEND=seatd|^Environment=LIBSEAT_BACKEND=seatd$' "$UNIT"
 has "wartet auf live-config (Benutzerdatenbank)" '^After=.*live-config\.service' "$UNIT"
@@ -41,4 +43,5 @@ for f in "$INC/usr/share/betternas/spike" "$INC/etc/systemd/system/betternas-spi
 	[ ! -e "$f" ] && ok "Prototyp-Datei entfernt: ${f#"$INC"/}" || bad "Prototyp-Datei vorhanden: ${f#"$INC"/}"
 done
 [ -f "$ROOT/live/hooks/0910-kiosk-user.hook.chroot" ] && ok "Hook für den Kiosk-Benutzer" || bad "Hook für den Kiosk-Benutzer fehlt"
+has "Installer ohne fixierten Seitenhintergrund (bremst das Software-Rendering)" 'background-attachment: scroll' "$ROOT/../frontend/src/installer/installer.css"
 exit $fail

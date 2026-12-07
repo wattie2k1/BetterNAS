@@ -12,6 +12,9 @@ run_gui() {
 	# shellcheck disable=SC2046
 	/usr/sbin/betternas-installer --web $(remote_flag) $(debug_flag) &
 	web=$!
+	mkdir -p /run/betternas
+	render_env > /run/betternas/render
+	echo "Grafik: $(cat /run/betternas/render 2>/dev/null || true)" > /dev/console 2>/dev/null
 	systemctl start --no-block "$KIOSK"
 	while kill -0 "$web" 2>/dev/null; do
 		if systemctl is-failed --quiet "$KIOSK"; then

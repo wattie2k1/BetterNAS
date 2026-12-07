@@ -6,6 +6,7 @@ import { definePreset } from '@primeuix/themes'
 import 'primeicons/primeicons.css'
 import '../style.css'
 import InstallerApp from './InstallerApp.vue'
+import { installClickFallback } from './clickFallback'
 
 const BetterNAS = definePreset(Aura, {
   semantic: {
@@ -17,6 +18,7 @@ const BetterNAS = definePreset(Aura, {
 })
 
 document.documentElement.classList.add('bn-dark')
+installClickFallback(document)
 
 createApp(InstallerApp)
   .use(createPinia())

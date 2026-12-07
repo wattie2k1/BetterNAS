@@ -18,6 +18,8 @@ RuntimeDirectoryMode=0700
 # Standardlayout wie im Assistenten vorausgewählt; /run/betternas/xkb (nach der Wahl) überschreibt es.
 Environment=XKB_DEFAULT_LAYOUT=de
 EnvironmentFile=-/run/betternas/xkb
+# Ohne 3D-Beschleunigung: Software-Compositor (installer-session.sh schreibt die Datei).
+EnvironmentFile=-/run/betternas/render
 Environment=XDG_RUNTIME_DIR=/run/bnas-kiosk
 Environment=HOME=/var/lib/bnas-kiosk
 Environment=LIBSEAT_BACKEND=seatd

@@ -61,4 +61,30 @@ dflag "ohne betternas.debug kein --debug" "" "boot=live"
 if INSTALLING_FILE="$T/installing" sh -c ". '$LIB'; installing"; then echo "OK   installing bei vorhandener Marke"; else echo "FAIL installing bei vorhandener Marke"; fail=1; fi
 if INSTALLING_FILE="$T/gibtsnicht" sh -c ". '$LIB'; installing"; then echo "FAIL installing ohne Marke"; fail=1; else echo "OK   installing ohne Marke"; fi
 
+# render_env: Software-Compositor (pixman) nur, wenn keine Grafikkarte 3D kann.
+# card <Verzeichnis> <Name> <Treiber> [virtio-Features]
+card() {
+	mkdir -p "$1/$2/device" "$T/drivers/$3"
+	ln -s "$T/drivers/$3" "$1/$2/device/driver"
+	if [ -n "${4:-}" ]; then printf '%s\n' "$4" > "$1/$2/device/features"; fi
+}
+# renv <Name> <erwartet> <DRM-Ordner>
+renv() {
+	got="$(DRM_SYS="$3" sh -c ". '$LIB'; render_env")"
+	if [ "$got" = "$2" ]; then echo "OK   $1"; else echo "FAIL $1 (erwartet '$2', erhalten '$got')"; fail=1; fi
+}
+card "$T/virtio2d" card0 virtio_gpu 0100
+card "$T/virgl" card0 virtio_gpu 1100
+card "$T/bochs" card0 bochs-drm
+card "$T/intel" card0 i915
+card "$T/mixed" card0 simple-framebuffer
+card "$T/mixed" card1 amdgpu
+mkdir -p "$T/bochs/card0-HDMI-A-1" "$T/nocard"
+renv "virtio-gpu ohne 3D: pixman" "WLR_RENDERER=pixman" "$T/virtio2d"
+renv "virtio-gpu mit virgl: unverändert" "" "$T/virgl"
+renv "Standard-VGA (bochs): pixman, Anschlüsse zählen nicht" "WLR_RENDERER=pixman" "$T/bochs"
+renv "Intel-Grafik: unverändert" "" "$T/intel"
+renv "eine 3D-Karte genügt für unverändert" "" "$T/mixed"
+renv "ohne Karte unverändert" "" "$T/nocard"
+
 exit $fail
