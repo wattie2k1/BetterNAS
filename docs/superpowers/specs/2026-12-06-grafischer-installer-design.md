@@ -1,6 +1,6 @@
 # Design: grafischer Installer (Weboberfläche im Kiosk-Browser)
 
-Stand: 2026-12-06 (Entwurf, noch nicht freigegeben). Umfang: Projekt.
+Stand: 2026-12-07 (umgesetzt, auf KVM abgenommen; Abnahme auf echter Hardware offen). Umfang: Projekt.
 
 ## Absicht
 
@@ -121,6 +121,30 @@ Balken) auf tty7, gestartet von einem systemd-Dienst. In UTM (QEMU, x86 emuliert
 - **Folgerung für den Entwurf:** Für Tastatur und Layout brauchen wir einen Test auf echter Hardware oder eine
   weniger belastete VM. Die Seite des Installers sollte keine Dauer-Animationen und möglichst kein `backdrop-filter`
   enthalten, damit die Software-Darstellung auf schwachen Geräten flüssig bleibt.
+
+## Abnahme (2026-12-07, `0.7.5+gui7`, QEMU/KVM mit Standard-VGA, Tastatur über Scancodes)
+
+Bestanden:
+
+- Assistent vollständig per Tastatur bedient, installiert, neu gestartet; Anmeldung in der Weboberfläche mit einem
+  Passwort aus Umlauten, `ß` und Sonderzeichen gelingt (falsches Passwort: 401).
+- Kiosk startet mit `de`; Wechsel auf `us` und zurück wirkt, der Stand des Assistenten bleibt erhalten.
+- Zugriff von außen: ohne Code 401 für Zustand, Installation und Neustart; mit Code installierbar; zweiter Start 409;
+  ein neu verbundener Client sieht während der Installation sofort den aktuellen Schritt.
+
+Bei der Abnahme gefunden und behoben:
+
+- Im Live-System scheiterte jeder Tastaturwechsel (`loadkeys de` ohne Layoutdateien), der Kiosk blieb auf US, ein
+  deutsches Passwort wäre falsch gespeichert worden. Jetzt `ckbcomp | loadkeys -u -`, Kiosk-Standard `de`, Fehler werden
+  angezeigt. Die letzte Korrektur (`-u`) ist per Shell in der VM geprüft, aber noch in keinem ISO enthalten.
+
+Offene Funde:
+
+- Auf Listenschritten führt `Enter` nicht weiter; man muss mit `Tab` zu „Weiter“.
+- Nach dem Wechsel der Seite bleibt der Fokus teils auf „Weiter“; das erste Eingabefeld ist dann nicht aktiv.
+- `Strg+Alt+F2` wechselt aus dem Kiosk nicht auf eine Konsole.
+- Mit `virtio-gpu` ohne Anzeige hinkte das Bild beim Test hinterher (Bildschirmfoto); in UTM war das nicht zu sehen.
+- Nicht geprüft: echte Hardware, `cog`-Sandbox im laufenden System.
 
 ## Was dem Bauenden bleibt
 
