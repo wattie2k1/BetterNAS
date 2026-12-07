@@ -216,6 +216,24 @@ html .p-tablist-tab-list {
   border-color: var(--bn-border-soft);
 }
 
+/* Stepper (Einrichtungsassistent): wie die Tabs ohne eigene deckende Flächen */
+html .p-steppanels,
+html .p-steppanel {
+  background: transparent;
+}
+html .p-steppanels {
+  padding: 1.25rem 0 0;
+}
+html .p-step-number {
+  background: var(--bn-glass);
+  border-color: var(--bn-border-soft);
+}
+html .p-step-active .p-step-number {
+  color: #fff;
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--bn-accent-1), #8b5cf6);
+}
+
 /* Leerzustand */
 html .empty {
   text-align: center;

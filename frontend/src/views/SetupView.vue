@@ -144,6 +144,9 @@ async function finish() {
   justify-content: space-between;
   margin-top: 1.5rem;
 }
+.nav > :last-child {
+  margin-left: auto;
+}
 code {
   overflow-wrap: anywhere;
 }
