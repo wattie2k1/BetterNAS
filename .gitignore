@@ -8,5 +8,7 @@ frontend/dist/
 *.log
 .DS_Store
 .superpowers/
+# Platzhalter für go:embed: erst den Ordner wieder zulassen (dist/ oben schließt ihn aus), dann seinen Inhalt ausschließen
+!backend/internal/installer/web/dist/
 backend/internal/installer/web/dist/*
 !backend/internal/installer/web/dist/.gitkeep
